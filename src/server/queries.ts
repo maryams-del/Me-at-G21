@@ -11,6 +11,8 @@ import { cvBullet } from "./ops/career";
 import { periodOf, chargesBetween, nextCharge, monthlyEquivalentMinor } from "./ops/subscriptions";
 import { ensureOccurrences } from "./ops/planning";
 import { addDays, daysBetween, todayLocal, dmy } from "@/lib/time";
+import { summarize as summarizeShares, nextDecember } from "@/lib/shares";
+import { itemLabel } from "@/lib/bakem";
 
 export type Owner = typeof t.users.$inferSelect;
 
@@ -479,4 +481,81 @@ export async function attentionItems(o: Owner): Promise<{ items: AttentionItem[]
 
 export async function attentionCount(o: Owner) {
   return (await attentionItems(o)).items.length;
+}
+
+/* ───── shares ───── */
+
+export async function sharesState(o: Owner) {
+  const today = todayLocal(o.timezone);
+  const invs = await db().select().from(t.investments).where(and(eq(t.investments.ownerId, o.id), isNull(t.investments.deletedAt))).orderBy(asc(t.investments.createdAt));
+  return Promise.all(invs.map(async (inv) => {
+    const all = await db().select().from(t.investmentContributions).where(eq(t.investmentContributions.investmentId, inv.id)).orderBy(desc(t.investmentContributions.onDate), desc(t.investmentContributions.createdAt));
+    const live = all.filter((c) => !c.voidedAt);
+    return { inv, contribs: all, summary: summarizeShares(inv, live, today) };
+  }));
+}
+
+/* ───── bake^m ───── */
+
+export async function bakemState(o: Owner) {
+  const own = (tb: typeof t.bakeOrders | typeof t.bakePurchases | typeof t.bakeMenuItems) => and(eq(tb.ownerId, o.id), isNull(tb.deletedAt));
+  const [menu, purchases, orders, files] = await Promise.all([
+    db().select().from(t.bakeMenuItems).where(own(t.bakeMenuItems)).orderBy(asc(t.bakeMenuItems.sort), asc(t.bakeMenuItems.createdAt)),
+    db().select().from(t.bakePurchases).where(own(t.bakePurchases)).orderBy(desc(t.bakePurchases.onDate), desc(t.bakePurchases.createdAt)),
+    db().select().from(t.bakeOrders).where(own(t.bakeOrders)).orderBy(desc(t.bakeOrders.onDate), desc(t.bakeOrders.createdAt)),
+    db().select({ id: t.bakePurchaseFiles.id, purchaseId: t.bakePurchaseFiles.purchaseId, filename: t.bakePurchaseFiles.filename, contentType: t.bakePurchaseFiles.contentType })
+      .from(t.bakePurchaseFiles).where(and(eq(t.bakePurchaseFiles.ownerId, o.id), isNull(t.bakePurchaseFiles.deletedAt))).orderBy(asc(t.bakePurchaseFiles.createdAt)),
+  ]);
+  const spent = purchases.reduce((a, p) => a + p.totalMinor, 0);
+  const earned = orders.reduce((a, x) => a + x.amountMinor, 0);
+  // How many of each item have sold (by menu item, or by the line's name for anything off-menu).
+  const sold = new Map<string, { label: string; qty: number; amountMinor: number }>();
+  for (const ord of orders) for (const l of ord.lines) {
+    const key = l.itemId ?? `label:${l.label.toLowerCase()}`;
+    const cur = sold.get(key) ?? { label: menu.find((m) => m.id === l.itemId) ? itemLabel(menu.find((m) => m.id === l.itemId)!) : l.label, qty: 0, amountMinor: 0 };
+    cur.qty += l.qty; cur.amountMinor += l.qty * l.unitMinor;
+    sold.set(key, cur);
+  }
+  const byProduct = new Map<string, number>();
+  for (const ord of orders) for (const l of ord.lines) {
+    const p = menu.find((m) => m.id === l.itemId)?.product ?? l.label.split("·")[0].trim();
+    byProduct.set(p, (byProduct.get(p) ?? 0) + l.qty);
+  }
+  return {
+    menu, purchases, orders, filesByPurchase: files.reduce<Record<string, typeof files>>((m, f) => { (m[f.purchaseId] ??= []).push(f); return m; }, {}),
+    spent, earned, net: earned - spent,
+    sold: [...sold.values()].sort((a, b) => b.qty - a.qty),
+    byProduct: [...byProduct].sort((a, b) => b[1] - a[1]),
+  };
+}
+
+/* ───── Money: what's saved by next December ───── */
+
+/**
+ * Everything put aside by next December, if plans are kept: money in shares (with the planned top-ups),
+ * the rent those shares pay out from now on, and savings goals (balance now + their planned monthly contributions).
+ */
+export async function moneyOutlook(o: Owner) {
+  const today = todayLocal(o.timezone);
+  const until = nextDecember(today);
+  const monthsLeft = (+until.slice(0, 4) - +today.slice(0, 4)) * 12 + (+until.slice(5, 7) - +today.slice(5, 7));
+  const [shares, goals] = await Promise.all([sharesState(o), savingsState(o)]);
+  const cur = o.defaultCurrency;
+  const same = <T extends { currency: string }>(x: T) => x.currency === cur;
+  const sharesIn = shares.filter((s) => same(s.inv)).reduce((a, s) => a + s.summary.byHorizon.investedMinor, 0);
+  const sharesNow = shares.filter((s) => same(s.inv)).reduce((a, s) => a + s.summary.investedMinor, 0);
+  const rent = shares.filter((s) => same(s.inv)).reduce((a, s) => a + s.summary.byHorizon.payoutsMinor, 0);
+  const active = goals.filter((g) => g.goal.status !== "archived" && same(g.goal));
+  const savingsNow = active.reduce((a, g) => a + g.balance, 0);
+  const savingsPlanned = active.filter((g) => g.goal.status === "active").reduce((a, g) => a + (g.goal.plannedMonthlyMinor ?? 0) * monthsLeft, 0);
+  return {
+    until, currency: cur, hasAny: shares.length > 0 || goals.length > 0,
+    lines: [
+      { label: "In shares", nowMinor: sharesNow, byMinor: sharesIn },
+      { label: "Rent from shares", nowMinor: 0, byMinor: rent },
+      { label: "Savings goals", nowMinor: savingsNow, byMinor: savingsNow + savingsPlanned },
+    ],
+    totalNowMinor: sharesNow + savingsNow,
+    totalByMinor: sharesIn + rent + savingsNow + savingsPlanned,
+  };
 }

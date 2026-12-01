@@ -13,6 +13,8 @@ import "./period";
 import "./career";
 import "./subscriptions";
 import "./zakat";
+import "./shares";
+import "./bakem";
 import "./spaces";
 import "./trash";
 import "./accounts";

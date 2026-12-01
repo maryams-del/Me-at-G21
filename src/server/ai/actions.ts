@@ -29,6 +29,8 @@ export const PAGES: PageDef[] = [
   { id: "debts", label: "Lent & borrowed", href: "/finance/debts", words: /\b(lent|borrowed|debts?|loans?|owe|owes)\b/ },
   { id: "subscriptions", label: "Subscriptions", href: "/finance/subscriptions", words: /\b(subscriptions?|netflix|spotify|renewals?)\b/ },
   { id: "zakat", label: "Zakat", href: "/finance/zakat", words: /\bzakat\b/ },
+  { id: "shares", label: "Shares", href: "/finance/shares", words: /\b(shares?|truck|investments?|rent payouts?)\b/ },
+  { id: "bakem", label: "bake^m", href: "/finance/bakem", words: /\b(bake\^?m|bakem|bakery|orders?|honeycomb|grocer(y|ies)|baking)\b/ },
   { id: "routines", label: "Routines", href: "/care/routines", words: /\b(routines?|waxing|dental|bedsheets?|toothbrush|brushes)\b/ },
   { id: "period", label: "Period log", href: "/care/period", words: /\b(period log|cycle)\b/ },
   { id: "expiries", label: "Expiries", href: "/admin/expiries", words: /\b(expir\w*|renew\w* dates?)\b/, filters: ["person", "kind"], kinds: EXPIRY_KINDS },

@@ -47,6 +47,8 @@ export const BUILTIN_SPACES: BuiltinSpace[] = [
   { href: "/finance/debts", label: "Lent & borrowed", glyph: "debts", d: "Who owes whom, repayments", section: "Money" },
   { href: "/finance/subscriptions", label: "Subscriptions", glyph: "subscriptions", d: "Monthly cost and upcoming charges", section: "Money" },
   { href: "/finance/zakat", label: "Zakat", glyph: "zakat", d: "Step-by-step estimate and payments", section: "Money" },
+  { href: "/finance/shares", label: "Shares", glyph: "shares", d: "What you own, monthly rent, forecast", section: "Money" },
+  { href: "/finance/bakem", label: "bake^m", glyph: "bakery", d: "Orders, grocery runs, profit", section: "Money" },
   { href: "/care/routines", label: "Routines", glyph: "routines", d: "Waxing, dental scaling, bedsheets and more", section: "Care" },
   { href: "/care/period", label: "Period log", glyph: "period", d: "Private, never sent to the AI", section: "Care" },
   { href: "/faith/fasts", label: "Make-up fasts", glyph: "fasts", d: "Balance and completed fasts", section: "Faith" },

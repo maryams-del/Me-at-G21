@@ -771,3 +771,45 @@ body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; hei
 .page-dot[data-on] { opacity: .9; width: 18px; }
 /* Settings › invites: Family on/off */
 .family-chip.on { background: color-mix(in srgb, var(--accent-solid) 16%, transparent); color: var(--accent-solid); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-solid) 35%, transparent); }
+
+/* ───────── Shares: month-by-month table; Money: saved-by outlook ───────── */
+.share-table { display: grid; }
+.share-row { display: grid; grid-template-columns: 1.1fr 1fr 1.1fr 1fr; gap: .5rem; padding: .5rem .1rem; align-items: baseline; }
+.share-row + .share-row { border-top: 1px solid var(--hair); }
+.share-row > span:not(:first-child) { text-align: right; }
+.share-row.planned { color: var(--ink-3); }
+.share-row-head { padding-top: 0; }
+.outlook-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+.outlook-total { font-size: 2.2rem; margin-top: .35rem; }
+.outlook-now { font-size: 1.15rem; color: var(--ink); }
+@media (max-width: 640px) { .outlook-total { font-size: 1.65rem; } .share-row { font-size: .78rem; gap: .35rem; } }
+
+/* ───────── bake^m ───────── */
+.bk-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.bk-summary .bk-net { grid-column: 1 / -1; }
+@media (min-width: 900px) { .bk-summary { grid-template-columns: 2fr 1fr 1fr; } .bk-summary .bk-net { grid-column: auto; } }
+@media (max-width: 640px) { .bk-summary { gap: .55rem; } .bk-summary .tile { padding: .8rem .85rem .75rem; border-radius: 20px; } }
+.bk-tabs { max-width: 30rem; }
+.bk-form { width: min(100%, 36rem); }
+.bk-line { display: grid; grid-template-columns: minmax(0, 1fr) 4.6rem 5.6rem auto; gap: .5rem; align-items: center; padding: .35rem; border-radius: 16px; }
+.bk-line.unsure { background: color-mix(in srgb, var(--mustard) 16%, transparent); }
+.bk-line-item { display: grid; gap: .4rem; min-width: 0; }
+.bk-line-note { grid-column: 1 / -1; margin: -.1rem .2rem 0; }
+.bk-qty { display: flex; align-items: center; gap: .3rem; color: var(--ink-3); }
+.bk-qty .input, .bk-price { text-align: right; padding-left: .5rem; padding-right: .6rem; }
+.bk-qty .input { width: 100%; min-width: 0; }
+@media (max-width: 520px) {
+  .bk-line { grid-template-columns: minmax(0, 1fr) 4.8rem 6rem auto; row-gap: .4rem; }
+  .bk-line-item { grid-column: 1 / -1; }
+  .bk-qty { grid-column: 1 / 3; justify-self: end; width: 5.6rem; }
+  .bk-price { grid-column: 3; }
+}
+.bk-total { display: flex; justify-content: space-between; align-items: baseline; padding: .6rem .2rem; border-top: 1px solid var(--hair); }
+.bk-files { display: grid; gap: .3rem; }
+.bk-files li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .875rem; padding: .25rem .6rem; border-radius: 12px; background: var(--hair); }
+.bk-files a { color: inherit; overflow-wrap: anywhere; }
+.bk-receipts { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+.bk-price-row { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: .75rem; align-items: center; padding: .45rem 0; }
+.bk-product-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .6rem; }
+.bk-menu-edit summary { cursor: pointer; list-style: none; }
+.bk-menu-edit summary::-webkit-details-marker { display: none; }

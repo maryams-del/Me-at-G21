@@ -1,0 +1,223 @@
+import { z } from "zod";
+import { and, eq, isNull, inArray } from "drizzle-orm";
+import { bakeMenuItems, bakePurchases, bakePurchaseFiles, bakeOrders } from "@/db/schema";
+import { defineOp, zDate, zAmount, zCurrency, zId, zText, zOptText } from "./registry";
+import { audit, UserError, type Ctx } from "../audit";
+import { toMinor, formatMoney } from "@/lib/money";
+import { dmy } from "@/lib/time";
+import { STARTER_MENU, itemLabel } from "@/lib/bakem";
+
+/* ───────────── Menu ───────────── */
+
+const menuInput = z.object({
+  product: zText(120),
+  variant: zOptText(120),
+  price: zAmount.optional().nullable(),
+  matchWords: zOptText(600),
+  active: z.boolean().default(true),
+});
+
+export const bakeMenuSeed = defineOp({
+  name: "bakem.menu.seed", module: "bakem", label: "Start the bake^m menu", aiAllowed: false,
+  schema: z.object({}),
+  summarize: () => "Add the starter menu",
+  async run(ctx) {
+    const existing = await ctx.tx.select({ id: bakeMenuItems.id }).from(bakeMenuItems).where(and(eq(bakeMenuItems.ownerId, ctx.ownerId), isNull(bakeMenuItems.deletedAt)));
+    if (existing.length) throw new UserError("Your menu already has items");
+    await ctx.tx.insert(bakeMenuItems).values(STARTER_MENU.map((m, k) => ({ ownerId: ctx.ownerId, product: m.product, variant: m.variant, matchWords: m.matchWords, sort: k })));
+    await audit(ctx, "bakem", "created", "bake_menu", null, `Added the starter menu (${STARTER_MENU.length} items)`);
+    return { id: null, message: `Menu added — ${STARTER_MENU.length} items. Add your prices.` };
+  },
+});
+
+export const bakeMenuCreate = defineOp({
+  name: "bakem.menu.create", module: "bakem", label: "Add a menu item", aiAllowed: false,
+  schema: menuInput.extend({ currency: zCurrency }),
+  summarize: (i) => `Add ${i.product}${i.variant ? ` · ${i.variant}` : ""} to the menu`,
+  async run(ctx, i) {
+    const [r] = await ctx.tx.insert(bakeMenuItems).values({
+      ownerId: ctx.ownerId, product: i.product, variant: i.variant, priceMinor: i.price ? toMinor(i.price, i.currency) : null,
+      matchWords: i.matchWords, active: i.active, sort: 1000,
+    }).returning({ id: bakeMenuItems.id });
+    await audit(ctx, "bakem", "created", "bake_menu_item", r.id, `Added ${itemLabel(i)} to the menu`);
+    return { id: r.id, message: "Added to the menu" };
+  },
+});
+
+export const bakeMenuUpdate = defineOp({
+  name: "bakem.menu.update", module: "bakem", label: "Edit a menu item", aiAllowed: false,
+  schema: menuInput.extend({ id: zId, currency: zCurrency }),
+  summarize: (i) => `Update ${i.product}`,
+  async run(ctx, i) {
+    const res = await ctx.tx.update(bakeMenuItems).set({
+      product: i.product, variant: i.variant, priceMinor: i.price ? toMinor(i.price, i.currency) : null,
+      matchWords: i.matchWords, active: i.active, updatedAt: ctx.now,
+    }).where(and(eq(bakeMenuItems.id, i.id), eq(bakeMenuItems.ownerId, ctx.ownerId), isNull(bakeMenuItems.deletedAt))).returning({ id: bakeMenuItems.id });
+    if (!res.length) throw new UserError("Menu item not found");
+    await audit(ctx, "bakem", "edited", "bake_menu_item", i.id, `Edited ${itemLabel(i)}`);
+    return { id: i.id, message: "Saved" };
+  },
+});
+
+/** Set several prices at once (the menu's price list). */
+export const bakeMenuPrices = defineOp({
+  name: "bakem.menu.prices", module: "bakem", label: "Save menu prices", aiAllowed: false,
+  schema: z.object({ currency: zCurrency, prices: z.array(z.object({ id: zId, price: z.union([zAmount, z.literal("")]).nullable() })).max(200) }),
+  summarize: (i) => `Save ${i.prices.length} prices`,
+  async run(ctx, i) {
+    for (const p of i.prices) {
+      await ctx.tx.update(bakeMenuItems).set({ priceMinor: p.price ? toMinor(p.price, i.currency) : null, updatedAt: ctx.now })
+        .where(and(eq(bakeMenuItems.id, p.id), eq(bakeMenuItems.ownerId, ctx.ownerId)));
+    }
+    await audit(ctx, "bakem", "edited", "bake_menu", null, "Updated menu prices");
+    return { id: null, message: "Prices saved" };
+  },
+});
+
+export const bakeMenuDelete = defineOp({
+  name: "bakem.menu.delete", module: "bakem", label: "Remove a menu item", aiAllowed: false,
+  schema: z.object({ id: zId }),
+  summarize: () => "Remove a menu item",
+  async run(ctx, i) {
+    const res = await ctx.tx.update(bakeMenuItems).set({ deletedAt: ctx.now })
+      .where(and(eq(bakeMenuItems.id, i.id), eq(bakeMenuItems.ownerId, ctx.ownerId), isNull(bakeMenuItems.deletedAt))).returning({ product: bakeMenuItems.product, variant: bakeMenuItems.variant });
+    if (!res.length) throw new UserError("Menu item not found");
+    await audit(ctx, "bakem", "deleted", "bake_menu_item", i.id, `Removed ${itemLabel(res[0])} from the menu`);
+    return { id: i.id, message: "Removed from the menu" };
+  },
+});
+
+/* ───────────── Grocery runs ───────────── */
+
+const purchaseInput = z.object({
+  onDate: zDate,
+  store: zOptText(120),
+  total: zAmount,
+  currency: zCurrency,
+  items: z.array(z.object({ name: z.string().trim().max(120), cost: z.union([zAmount, z.literal("")]).optional().nullable() })).max(60).default([]),
+  notes: zOptText(),
+});
+const cleanItems = (xs: z.infer<typeof purchaseInput>["items"]) => xs.filter((x) => x.name).map((x) => ({ name: x.name, cost: x.cost || null }));
+
+export const bakePurchaseCreate = defineOp({
+  name: "bakem.purchase.create", module: "bakem", label: "Log a grocery run", aiAllowed: true,
+  schema: purchaseInput, draftable: ["total"],
+  summarize: (i) => `Grocery run on ${dmy(i.onDate)}: ${i.total} ${i.currency}${i.store ? ` at ${i.store}` : ""}`,
+  async run(ctx, i) {
+    const [r] = await ctx.tx.insert(bakePurchases).values({
+      ownerId: ctx.ownerId, onDate: i.onDate, store: i.store, totalMinor: toMinor(i.total, i.currency), currency: i.currency, items: cleanItems(i.items), notes: i.notes,
+    }).returning({ id: bakePurchases.id });
+    const msg = `Spent ${i.total} ${i.currency} on supplies${i.store ? ` at ${i.store}` : ""}`;
+    await audit(ctx, "bakem", "created", "bake_purchase", r.id, msg);
+    return { id: r.id, message: msg };
+  },
+});
+
+export const bakePurchaseUpdate = defineOp({
+  name: "bakem.purchase.update", module: "bakem", label: "Edit a grocery run", aiAllowed: false,
+  schema: purchaseInput.extend({ id: zId }),
+  summarize: (i) => `Update grocery run on ${dmy(i.onDate)}`,
+  async run(ctx, i) {
+    const res = await ctx.tx.update(bakePurchases).set({
+      onDate: i.onDate, store: i.store, totalMinor: toMinor(i.total, i.currency), currency: i.currency, items: cleanItems(i.items), notes: i.notes, updatedAt: ctx.now,
+    }).where(and(eq(bakePurchases.id, i.id), eq(bakePurchases.ownerId, ctx.ownerId), isNull(bakePurchases.deletedAt))).returning({ id: bakePurchases.id });
+    if (!res.length) throw new UserError("Not found");
+    await audit(ctx, "bakem", "edited", "bake_purchase", i.id, `Edited grocery run on ${dmy(i.onDate)}`);
+    return { id: i.id, message: "Saved" };
+  },
+});
+
+export const bakePurchaseDelete = defineOp({
+  name: "bakem.purchase.delete", module: "bakem", label: "Delete a grocery run", aiAllowed: false,
+  schema: z.object({ id: zId }),
+  summarize: () => "Delete a grocery run",
+  async run(ctx, i) {
+    const res = await ctx.tx.update(bakePurchases).set({ deletedAt: ctx.now })
+      .where(and(eq(bakePurchases.id, i.id), eq(bakePurchases.ownerId, ctx.ownerId), isNull(bakePurchases.deletedAt))).returning({ total: bakePurchases.totalMinor, currency: bakePurchases.currency });
+    if (!res.length) throw new UserError("Not found");
+    await audit(ctx, "bakem", "deleted", "bake_purchase", i.id, `Deleted a grocery run (${formatMoney(res[0].total, res[0].currency)})`);
+    return { id: i.id, message: "Deleted" };
+  },
+});
+
+export const bakeReceiptDelete = defineOp({
+  name: "bakem.receipt.delete", module: "bakem", label: "Remove a receipt", aiAllowed: false,
+  schema: z.object({ id: zId }),
+  summarize: () => "Remove a receipt",
+  async run(ctx, i) {
+    const res = await ctx.tx.update(bakePurchaseFiles).set({ deletedAt: ctx.now })
+      .where(and(eq(bakePurchaseFiles.id, i.id), eq(bakePurchaseFiles.ownerId, ctx.ownerId), isNull(bakePurchaseFiles.deletedAt))).returning({ name: bakePurchaseFiles.filename });
+    if (!res.length) throw new UserError("Not found");
+    await audit(ctx, "bakem", "deleted", "bake_purchase_file", i.id, `Removed receipt ${res[0].name}`);
+    return { id: i.id, message: "Receipt removed" };
+  },
+});
+
+/* ───────────── Orders ───────────── */
+
+const orderInput = z.object({
+  onDate: zDate,
+  customer: zOptText(120),
+  currency: zCurrency,
+  lines: z.array(z.object({
+    itemId: zId.nullable().optional(),
+    label: z.string().trim().min(1).max(200),
+    qty: z.number().int().min(1).max(999),
+    unitPrice: z.union([zAmount, z.literal("")]),
+  })).min(1, "Add at least one item").max(60),
+  /** What she was paid. Empty = the lines' total. */
+  amount: zAmount.optional().nullable(),
+  rawMessage: zOptText(5000),
+  notes: zOptText(),
+});
+
+async function orderValues(ctx: Ctx, i: z.infer<typeof orderInput>) {
+  const ids = [...new Set(i.lines.map((l) => l.itemId).filter((x): x is string => !!x))];
+  if (ids.length) {
+    const own = await ctx.tx.select({ id: bakeMenuItems.id }).from(bakeMenuItems).where(and(eq(bakeMenuItems.ownerId, ctx.ownerId), inArray(bakeMenuItems.id, ids)));
+    if (own.length !== ids.length) throw new UserError("One of the items isn't on your menu");
+  }
+  const lines = i.lines.map((l) => ({ itemId: l.itemId ?? null, label: l.label, qty: l.qty, unitMinor: l.unitPrice ? toMinor(l.unitPrice, i.currency) : 0 }));
+  const sum = lines.reduce((a, l) => a + l.qty * l.unitMinor, 0);
+  return { onDate: i.onDate, customer: i.customer, currency: i.currency, lines, amountMinor: i.amount ? toMinor(i.amount, i.currency) : sum, rawMessage: i.rawMessage, notes: i.notes };
+}
+
+export const bakeOrderCreate = defineOp({
+  name: "bakem.order.create", module: "bakem", label: "Log an order", aiAllowed: true,
+  schema: orderInput,
+  summarize: (i) => `Order on ${dmy(i.onDate)}${i.customer ? ` for ${i.customer}` : ""}: ${i.lines.map((l) => `${l.qty} × ${l.label}`).join(", ")}`,
+  async run(ctx, i) {
+    const v = await orderValues(ctx, i);
+    const [r] = await ctx.tx.insert(bakeOrders).values({ ownerId: ctx.ownerId, ...v }).returning({ id: bakeOrders.id });
+    const msg = `Order saved — ${formatMoney(v.amountMinor, v.currency)}${i.customer ? ` from ${i.customer}` : ""}`;
+    await audit(ctx, "bakem", "created", "bake_order", r.id, msg);
+    return { id: r.id, message: msg };
+  },
+});
+
+export const bakeOrderUpdate = defineOp({
+  name: "bakem.order.update", module: "bakem", label: "Edit an order", aiAllowed: false,
+  schema: orderInput.extend({ id: zId }),
+  summarize: (i) => `Update order on ${dmy(i.onDate)}`,
+  async run(ctx, i) {
+    const v = await orderValues(ctx, i);
+    const res = await ctx.tx.update(bakeOrders).set({ ...v, updatedAt: ctx.now })
+      .where(and(eq(bakeOrders.id, i.id), eq(bakeOrders.ownerId, ctx.ownerId), isNull(bakeOrders.deletedAt))).returning({ id: bakeOrders.id });
+    if (!res.length) throw new UserError("Order not found");
+    await audit(ctx, "bakem", "edited", "bake_order", i.id, `Edited order on ${dmy(i.onDate)}`);
+    return { id: i.id, message: "Order saved" };
+  },
+});
+
+export const bakeOrderDelete = defineOp({
+  name: "bakem.order.delete", module: "bakem", label: "Delete an order", aiAllowed: false,
+  schema: z.object({ id: zId }),
+  summarize: () => "Delete an order",
+  async run(ctx, i) {
+    const res = await ctx.tx.update(bakeOrders).set({ deletedAt: ctx.now })
+      .where(and(eq(bakeOrders.id, i.id), eq(bakeOrders.ownerId, ctx.ownerId), isNull(bakeOrders.deletedAt))).returning({ amount: bakeOrders.amountMinor, currency: bakeOrders.currency });
+    if (!res.length) throw new UserError("Order not found");
+    await audit(ctx, "bakem", "deleted", "bake_order", i.id, `Deleted an order (${formatMoney(res[0].amount, res[0].currency)})`);
+    return { id: i.id, message: "Order deleted" };
+  },
+});
