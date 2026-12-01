@@ -12,7 +12,7 @@ type Item = { href: string; label: string; glyph: GlyphKind };
  * Opened from a Home tile (?from=home): the tile shown large, then its spaces in the same stone panel
  * and icon grid as Home, with a dot where something needs you. From the header: the plain tile list.
  */
-export async function SpaceHub({ title, glyph, items, fromHome }: { title: string; glyph: GlyphKind; items: Item[]; fromHome: boolean }) {
+export async function SpaceHub({ title, glyph, items, fromHome, after }: { title: string; glyph: GlyphKind; items: Item[]; fromHome: boolean; /** shown under the spaces (e.g. Money's saved-by total) */ after?: React.ReactNode }) {
   const o = await pageOwner();
   // Built-in spaces follow the owner's own names and icons, and removed ones stay hidden.
   const list = items.flatMap((i) => {
@@ -28,6 +28,7 @@ export async function SpaceHub({ title, glyph, items, fromHome }: { title: strin
         <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3">
           {list.map((i) => <li key={i.href}><Link href={i.href} className="tile min-h-0"><Glyph kind={i.glyph} size={30} accent="var(--rust)" /><p className="t-h3 mt-3">{i.label}</p></Link></li>)}
         </ul>
+        {after && <div className="mt-6">{after}</div>}
       </>
     );
   }
@@ -52,6 +53,7 @@ export async function SpaceHub({ title, glyph, items, fromHome }: { title: strin
           ))}
         </ul>
       </section>
+      {after && <div className="mt-6">{after}</div>}
     </div>
   );
 }

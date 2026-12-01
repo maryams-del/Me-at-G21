@@ -868,3 +868,101 @@ export const customSpaceItems = pgTable("custom_space_items", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [index("custom_space_items_space_idx").on(t.spaceId)]);
+
+/* ───────────── Shares: part-ownership of something that earns a monthly rent (e.g. a truck) ───────────── */
+
+/** One thing the owner is buying into. Her monthly payout = rent × (what she has put in ÷ total cost). */
+export const investments = pgTable("investments", {
+  id: id(),
+  ownerId: owner(),
+  name: text("name").notNull(),
+  currency: text("currency").notNull().default("SAR"),
+  totalCostMinor: money("total_cost_minor").notNull(),
+  monthlyRentMinor: money("monthly_rent_minor").notNull(),
+  /** The share of the monthly rent she is building up to (e.g. 1,000 of the 1,200). Null = no goal. */
+  targetMonthlyMinor: money("target_monthly_minor"),
+  /** First month rent is paid out (YYYY-MM-01). Money put in counts from the month it goes in. */
+  payoutsStart: date("payouts_start").notNull(),
+  /** A plan only, used for the forecast. Never counts as money put in. */
+  plannedMonthlyMinor: money("planned_monthly_minor"),
+  notes: text("notes"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("investments_owner_idx").on(t.ownerId)]);
+
+/** Money put into an investment. Append-only: corrections void a row. */
+export const investmentContributions = pgTable("investment_contributions", {
+  id: id(),
+  ownerId: owner(),
+  investmentId: uuid("investment_id").notNull().references(() => investments.id, { onDelete: "cascade" }),
+  onDate: date("on_date").notNull(),
+  amountMinor: money("amount_minor").notNull(),
+  notes: text("notes"),
+  createdAt: createdAt(),
+  voidedAt: timestamp("voided_at", { withTimezone: true }),
+}, (t) => [index("investment_contrib_inv_idx").on(t.investmentId)]);
+
+/* ───────────── bake^m: a small home bakery's menu, grocery runs and orders ───────────── */
+
+export const bakeMenuItems = pgTable("bake_menu_items", {
+  id: id(),
+  ownerId: owner(),
+  product: text("product").notNull(),
+  variant: text("variant"),
+  priceMinor: money("price_minor"),
+  /** Words to look for in a pasted order: groups separated by commas, alternatives by "/". First group = the product. */
+  matchWords: text("match_words"),
+  sort: integer("sort").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("bake_menu_owner_idx").on(t.ownerId)]);
+
+/** One grocery run: its total, and (optionally) what was in it. Supplies can last several orders. */
+export const bakePurchases = pgTable("bake_purchases", {
+  id: id(),
+  ownerId: owner(),
+  onDate: date("on_date").notNull(),
+  store: text("store"),
+  totalMinor: money("total_minor").notNull(),
+  currency: text("currency").notNull().default("SAR"),
+  items: jsonb("items").$type<{ name: string; cost?: string | null }[]>().notNull().default([]),
+  notes: text("notes"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("bake_purchases_owner_idx").on(t.ownerId)]);
+
+/** Receipt screenshots for a grocery run (encrypted in private storage, like document files). */
+export const bakePurchaseFiles = pgTable("bake_purchase_files", {
+  id: id(),
+  ownerId: owner(),
+  purchaseId: uuid("purchase_id").notNull().references(() => bakePurchases.id, { onDelete: "cascade" }),
+  storageKey: text("storage_key").notNull(),
+  filename: text("filename").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  sha256: text("sha256").notNull(),
+  createdAt: createdAt(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("bake_purchase_files_purchase_idx").on(t.purchaseId)]);
+
+export type BakeOrderLine = { itemId: string | null; label: string; qty: number; unitMinor: number };
+
+export const bakeOrders = pgTable("bake_orders", {
+  id: id(),
+  ownerId: owner(),
+  onDate: date("on_date").notNull(),
+  customer: text("customer"),
+  lines: jsonb("lines").$type<BakeOrderLine[]>().notNull().default([]),
+  /** What she was paid (defaults to the lines' total; can differ for a discount or delivery). */
+  amountMinor: money("amount_minor").notNull(),
+  currency: text("currency").notNull().default("SAR"),
+  rawMessage: text("raw_message"),
+  notes: text("notes"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("bake_orders_owner_idx").on(t.ownerId)]);

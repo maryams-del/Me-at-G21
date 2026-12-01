@@ -41,6 +41,11 @@ export const TRASH: Record<string, Kind> = {
   subscription: { table: t.subscriptions, label: "Subscription", name: (r) => String(r.name), href: "/finance/subscriptions", resync: syncSubscription },
   zakatEstimate: { table: t.zakatCalculations, label: "Zakat estimate", name: (r) => `Estimate as of ${r.evaluationDate}`, href: "/finance/zakat" },
   space: { table: t.customSpaces, label: "Space", name: (r) => String(r.name), href: "/more" },
+  investment: { table: t.investments, label: "Shares", name: (r) => String(r.name), href: "/finance/shares" },
+  bakeOrder: { table: t.bakeOrders, label: "bake^m order", name: (r) => `${formatMoney(r.amountMinor as number, r.currency as string)}${r.customer ? ` from ${r.customer}` : ""}`, href: "/finance/bakem" },
+  bakePurchase: { table: t.bakePurchases, label: "bake^m grocery run", name: (r) => `${formatMoney(r.totalMinor as number, r.currency as string)}${r.store ? ` at ${r.store}` : ""}`, href: "/finance/bakem" },
+  bakeMenuItem: { table: t.bakeMenuItems, label: "bake^m menu item", name: (r) => `${r.product}${r.variant ? ` · ${r.variant}` : ""}`, href: "/finance/bakem" },
+  bakeReceipt: { table: t.bakePurchaseFiles, label: "bake^m receipt", name: (r) => String(r.filename), href: "/finance/bakem" },
   zakatPayment: { table: t.zakatPayments, label: "Zakat payment", name: (r) => `${formatMoney(r.amountMinor as number, r.currency as string)} to ${r.recipient}`, href: "/finance/zakat" },
 };
 
@@ -63,6 +68,10 @@ export const trashRestore = defineOp({
     const since = new Date(ctx.now.getTime() - RETENTION_DAYS * 86400_000);
     const [r] = (await ctx.tx.select().from(k.table).where(and(eq(k.table.id, i.id), eq(k.table.ownerId, ctx.ownerId), isNotNull(k.table.deletedAt), gte(k.table.deletedAt, since)))) as Any[];
     if (!r) throw new UserError("That item is no longer in Recently deleted");
+    if (i.kind === "bakeReceipt") {
+      const [p] = await ctx.tx.select({ deletedAt: t.bakePurchases.deletedAt }).from(t.bakePurchases).where(eq(t.bakePurchases.id, r.purchaseId as string));
+      if (p?.deletedAt) throw new UserError("Restore its grocery run first");
+    }
     if (i.kind === "file") {
       const [d] = await ctx.tx.select({ deletedAt: t.documents.deletedAt }).from(t.documents).where(eq(t.documents.id, r.documentId as string));
       if (d?.deletedAt) throw new UserError("Restore its document first");
@@ -89,8 +98,16 @@ export async function purgeDeleted(now = new Date()) {
     const fs = await db.select().from(t.documentFiles).where(eq(t.documentFiles.documentId, d.id));
     for (const f of fs) { await removeStored(f.storageKey); await db.delete(t.documentFiles).where(eq(t.documentFiles.id, f.id)); }
   }
+  // bake^m receipts: their own deletes, and those of grocery runs deleted long ago
+  const receipts = await db.select().from(t.bakePurchaseFiles).where(and(isNotNull(t.bakePurchaseFiles.deletedAt), lt(t.bakePurchaseFiles.deletedAt, cutoff)));
+  for (const f of receipts) { await removeStored(f.storageKey); await db.delete(t.bakePurchaseFiles).where(eq(t.bakePurchaseFiles.id, f.id)); purged++; }
+  const runs = await db.select({ id: t.bakePurchases.id }).from(t.bakePurchases).where(and(isNotNull(t.bakePurchases.deletedAt), lt(t.bakePurchases.deletedAt, cutoff)));
+  for (const p of runs) {
+    const fs = await db.select().from(t.bakePurchaseFiles).where(eq(t.bakePurchaseFiles.purchaseId, p.id));
+    for (const f of fs) { await removeStored(f.storageKey); await db.delete(t.bakePurchaseFiles).where(eq(t.bakePurchaseFiles.id, f.id)); }
+  }
   for (const [kind, k] of Object.entries(TRASH)) {
-    if (kind === "file") continue;
+    if (kind === "file" || kind === "bakeReceipt") continue;
     try {
       const res = await db.delete(k.table).where(and(isNotNull(k.table.deletedAt), lt(k.table.deletedAt, cutoff))).returning({ id: k.table.id });
       for (const r of res as { id: string }[]) await db.delete(t.reminders).where(eq(t.reminders.sourceId, r.id));

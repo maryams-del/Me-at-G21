@@ -78,6 +78,20 @@
       "when": 1795212937656,
       "tag": "0010_period_log_for_saliha",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795299337656,
+      "tag": "0011_shares_and_bakem",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795299437656,
+      "tag": "0012_bakem_hidden_for_invited",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 /** What a newly invited person starts with: the basic spaces only. They can switch hidden spaces back on in Settings. */
-export const STARTER_HIDDEN_SPACES = ["/care/period", "/education/applications"];
+export const STARTER_HIDDEN_SPACES = ["/care/period", "/education/applications", "/finance/bakem"];
 /** Routine quick-adds left out for invited people. */
 export const STARTER_HIDDEN_TEMPLATES = ["brushes", "bedsheets"];
 
