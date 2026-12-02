@@ -360,7 +360,7 @@ export function SpacesStacks({ groups: initial, pins: savedPins, addFields, addI
           </div>
         </div>
       )}
-      {!reorder && !query && <p className="t-meta mt-2">Press and hold a space to rearrange, edit or delete.</p>}
+      {!reorder && !query && <p className="t-meta mt-2">Press and hold a space to pin, rearrange, edit or delete.</p>}
       {!reorder && !query && pinned.length > 0 && (
         <section aria-labelledby="pin-h" className="mt-7">
           <h2 id="pin-h" className="t-label mb-3">Pinned</h2>
@@ -452,7 +452,7 @@ export function SpacesStacks({ groups: initial, pins: savedPins, addFields, addI
                       <span>{c.label}{c.needs && <span className="sr-only"> (needs you)</span>}</span>
                     </Link>
                   )}
-                  {reorder && c.edit && tileDrag?.key !== c.key && (
+                  {reorder && tileDrag?.key !== c.key && (
                     <button type="button" className="tile-edit" data-tile-btn data-pin-pop aria-label={`Options for ${c.label}`} aria-haspopup="menu" aria-expanded={tileMenu?.key === c.key}
                       onClick={(e) => {
                         const r = e.currentTarget.getBoundingClientRect();
@@ -474,9 +474,15 @@ export function SpacesStacks({ groups: initial, pins: savedPins, addFields, addI
         if (!c) return null;
         return (
           <div className="pin-pop preview-enter" data-pin-pop role="menu" aria-label={`${c.label} options`}
-            style={{ position: "fixed", zIndex: 60, left: Math.max(8, Math.min(tileMenu.x, window.innerWidth - 200)), top: Math.min(tileMenu.y, window.innerHeight - 110) }}>
-            <button type="button" role="menuitem" className="pin-pop-item" autoFocus onClick={() => { setTileMenu(null); setEditing(c); }}><Icon name="edit" size={15} />Edit space</button>
-            <button type="button" role="menuitem" className="pin-pop-item icon-danger" onClick={() => { setTileMenu(null); setDeleting(c); }}><Icon name="trash" size={15} />Delete space</button>
+            style={{ position: "fixed", zIndex: 60, left: Math.max(8, Math.min(tileMenu.x, window.innerWidth - 220)), top: Math.min(tileMenu.y, window.innerHeight - 160) }}>
+            {isPinned(c.href) ? (
+              <button type="button" role="menuitem" className="pin-pop-item" autoFocus onClick={() => { setTileMenu(null); unpin(c.href); }}><Icon name="pin" size={15} />Unpin</button>
+            ) : (
+              <button type="button" role="menuitem" className="pin-pop-item" autoFocus onClick={() => { setTileMenu(null); pin(c.href); }}><Icon name="pin" size={15} />Pin
+                {pinnedHrefs.length >= MAX_PINS && <span className="t-meta ml-1">(replaces {labelOf(pinnedHrefs[pinnedHrefs.length - 1])})</span>}</button>
+            )}
+            {c.edit && <button type="button" role="menuitem" className="pin-pop-item" onClick={() => { setTileMenu(null); setEditing(c); }}><Icon name="edit" size={15} />Edit space</button>}
+            {c.edit && <button type="button" role="menuitem" className="pin-pop-item icon-danger" onClick={() => { setTileMenu(null); setDeleting(c); }}><Icon name="trash" size={15} />Delete space</button>}
           </div>
         );
       })()}
