@@ -294,3 +294,21 @@ export function BakemTabs({ tabs, start }: { tabs: { key: string; label: string;
     </div>
   );
 }
+
+/* ───────────── Currency for bake^m ───────────── */
+
+export function CurrencyPicker({ value, options }: { value: string; options: string[] }) {
+  const router = useRouter();
+  const change = async (c: string) => {
+    if (c === value) return;
+    if (!(await askConfirm(`Use ${c} for bake^m?`, { note: `Your prices, grocery runs and orders keep their numbers, now in ${c}.` }))) return;
+    try { await api("/api/ops/bakem.currency.set", { currency: c }); toast(`bake^m now uses ${c}`); router.refresh(); }
+    catch (e) { toast((e as Error).message, "error"); }
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <span className="t-small text-ink-2">Currency</span>
+      <Dropdown size="sm" ariaLabel="bake^m currency" value={value} options={options.map((c) => ({ value: c, label: c }))} onChange={change} />
+    </div>
+  );
+}

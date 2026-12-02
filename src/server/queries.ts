@@ -497,6 +497,9 @@ export async function sharesState(o: Owner) {
 
 /* ───── bake^m ───── */
 
+/** bake^m has its own currency (Settings default otherwise). */
+export const bakemCurrency = (o: Owner) => (typeof o.settings.bakemCurrency === "string" ? o.settings.bakemCurrency : o.defaultCurrency);
+
 export async function bakemState(o: Owner) {
   const own = (tb: typeof t.bakeOrders | typeof t.bakePurchases | typeof t.bakeMenuItems) => and(eq(tb.ownerId, o.id), isNull(tb.deletedAt));
   const [menu, purchases, orders, files] = await Promise.all([
@@ -540,22 +543,28 @@ export async function moneyOutlook(o: Owner) {
   const until = nextDecember(today);
   const monthsLeft = (+until.slice(0, 4) - +today.slice(0, 4)) * 12 + (+until.slice(5, 7) - +today.slice(5, 7));
   const [shares, goals] = await Promise.all([sharesState(o), savingsState(o)]);
-  const cur = o.defaultCurrency;
-  const same = <T extends { currency: string }>(x: T) => x.currency === cur;
-  const sharesIn = shares.filter((s) => same(s.inv)).reduce((a, s) => a + s.summary.byHorizon.investedMinor, 0);
-  const sharesNow = shares.filter((s) => same(s.inv)).reduce((a, s) => a + s.summary.investedMinor, 0);
-  const rent = shares.filter((s) => same(s.inv)).reduce((a, s) => a + s.summary.byHorizon.payoutsMinor, 0);
-  const active = goals.filter((g) => g.goal.status !== "archived" && same(g.goal));
-  const savingsNow = active.reduce((a, g) => a + g.balance, 0);
-  const savingsPlanned = active.filter((g) => g.goal.status === "active").reduce((a, g) => a + (g.goal.plannedMonthlyMinor ?? 0) * monthsLeft, 0);
-  return {
-    until, currency: cur, hasAny: shares.length > 0 || goals.length > 0,
-    lines: [
-      { label: "In shares", nowMinor: sharesNow, byMinor: sharesIn },
-      { label: "Rent from shares", nowMinor: 0, byMinor: rent },
-      { label: "Savings goals", nowMinor: savingsNow, byMinor: savingsNow + savingsPlanned },
-    ],
-    totalNowMinor: sharesNow + savingsNow,
-    totalByMinor: sharesIn + rent + savingsNow + savingsPlanned,
-  };
+  const active = goals.filter((g) => g.goal.status !== "archived");
+  // One total per currency in use (amounts in different currencies are never added together).
+  const currencies = [...new Set([...shares.map((s) => s.inv.currency), ...active.map((g) => g.goal.currency)])]
+    .sort((a, b) => (a === o.defaultCurrency ? -1 : b === o.defaultCurrency ? 1 : a.localeCompare(b)));
+  const totals = currencies.map((cur) => {
+    const sh = shares.filter((s) => s.inv.currency === cur);
+    const gs = active.filter((g) => g.goal.currency === cur);
+    const sharesIn = sh.reduce((a, s) => a + s.summary.byHorizon.investedMinor, 0);
+    const sharesNow = sh.reduce((a, s) => a + s.summary.investedMinor, 0);
+    const rent = sh.reduce((a, s) => a + s.summary.byHorizon.payoutsMinor, 0);
+    const savingsNow = gs.reduce((a, g) => a + g.balance, 0);
+    const savingsPlanned = gs.filter((g) => g.goal.status === "active").reduce((a, g) => a + (g.goal.plannedMonthlyMinor ?? 0) * monthsLeft, 0);
+    return {
+      currency: cur,
+      lines: [
+        { label: "In shares", nowMinor: sharesNow, byMinor: sharesIn },
+        { label: "Rent from shares", nowMinor: 0, byMinor: rent },
+        { label: "Savings goals", nowMinor: savingsNow, byMinor: savingsNow + savingsPlanned },
+      ],
+      totalNowMinor: sharesNow + savingsNow,
+      totalByMinor: sharesIn + rent + savingsNow + savingsPlanned,
+    };
+  }).filter((x) => x.totalByMinor > 0 || x.totalNowMinor > 0);
+  return { until, totals };
 }
