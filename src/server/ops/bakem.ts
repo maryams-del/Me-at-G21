@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { and, eq, isNull, inArray } from "drizzle-orm";
-import { bakeMenuItems, bakePurchases, bakePurchaseFiles, bakeOrders } from "@/db/schema";
+import { bakeMenuItems, bakePurchases, bakePurchaseFiles, bakeOrders, users } from "@/db/schema";
 import { defineOp, zDate, zAmount, zCurrency, zId, zText, zOptText } from "./registry";
 import { audit, UserError, type Ctx } from "../audit";
-import { toMinor, formatMoney } from "@/lib/money";
+import { toMinor, formatMoney, decimalsFor } from "@/lib/money";
 import { dmy } from "@/lib/time";
 import { STARTER_MENU, itemLabel } from "@/lib/bakem";
 
@@ -219,5 +219,32 @@ export const bakeOrderDelete = defineOp({
     if (!res.length) throw new UserError("Order not found");
     await audit(ctx, "bakem", "deleted", "bake_order", i.id, `Deleted an order (${formatMoney(res[0].amount, res[0].currency)})`);
     return { id: i.id, message: "Order deleted" };
+  },
+});
+
+/* ───────────── Currency (bake^m's own, separate from the account default) ───────────── */
+
+export const bakeCurrencySet = defineOp({
+  name: "bakem.currency.set", module: "bakem", label: "Change bake^m currency", aiAllowed: false,
+  schema: z.object({ currency: zCurrency }),
+  summarize: (i) => `Use ${i.currency} for bake^m`,
+  async run(ctx, i) {
+    const [u] = await ctx.tx.select({ settings: users.settings, cur: users.defaultCurrency }).from(users).where(eq(users.id, ctx.ownerId));
+    const from = (u.settings.bakemCurrency as string | undefined) ?? u.cur;
+    await ctx.tx.update(users).set({ settings: { ...u.settings, bakemCurrency: i.currency }, updatedAt: ctx.now }).where(eq(users.id, ctx.ownerId));
+    // Existing entries keep the same numbers, just in the new currency (rescaled only if the decimals differ).
+    const k = 10 ** (decimalsFor(i.currency) - decimalsFor(from));
+    const sc = (n: number) => Math.round(n * k);
+    for (const p of await ctx.tx.select().from(bakePurchases).where(eq(bakePurchases.ownerId, ctx.ownerId))) {
+      await ctx.tx.update(bakePurchases).set({ currency: i.currency, totalMinor: sc(p.totalMinor) }).where(eq(bakePurchases.id, p.id));
+    }
+    for (const o of await ctx.tx.select().from(bakeOrders).where(eq(bakeOrders.ownerId, ctx.ownerId))) {
+      await ctx.tx.update(bakeOrders).set({ currency: i.currency, amountMinor: sc(o.amountMinor), lines: o.lines.map((l) => ({ ...l, unitMinor: sc(l.unitMinor) })) }).where(eq(bakeOrders.id, o.id));
+    }
+    if (k !== 1) for (const m of await ctx.tx.select().from(bakeMenuItems).where(eq(bakeMenuItems.ownerId, ctx.ownerId))) {
+      if (m.priceMinor !== null) await ctx.tx.update(bakeMenuItems).set({ priceMinor: sc(m.priceMinor) }).where(eq(bakeMenuItems.id, m.id));
+    }
+    await audit(ctx, "bakem", "edited", "bake_settings", null, `bake^m now uses ${i.currency}`);
+    return { id: null, message: `bake^m now uses ${i.currency}` };
   },
 });

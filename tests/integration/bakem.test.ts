@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { resetDb, makeOwner } from "../support/db";
 import { runOp } from "@/server/ops";
-import { bakemState, sharesState } from "@/server/queries";
+import { bakemState, sharesState, bakemCurrency } from "@/server/queries";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { bakeMenuItems } from "@/db/schema";
+import { bakeMenuItems, users } from "@/db/schema";
 
 describe("shares and bake^m", () => {
   beforeEach(resetDb);
@@ -24,6 +25,17 @@ describe("shares and bake^m", () => {
     // another owner can't use this menu
     const other = await makeOwner("other@example.com");
     await expect(op("bakem.order.create", { onDate: "2026-12-03", currency: "SAR", lines: [{ itemId: item.id, label: "x", qty: 1, unitPrice: "1" }] }, other.id)).rejects.toThrow(/menu/);
+  });
+  it("bake^m has its own currency; switching keeps the numbers", async () => {
+    const o = await makeOwner();
+    await runOp(o.id, "Asia/Riyadh", "bakem.purchase.create", { onDate: "2026-12-01", total: "100", currency: o.defaultCurrency, items: [] });
+    const r = await runOp(o.id, "Asia/Riyadh", "bakem.currency.set", { currency: "KWD" });
+    expect(r.ok).toBe(true);
+    const [u] = await getDb().select().from(users).where(eq(users.id, o.id));
+    expect(bakemCurrency(u)).toBe("KWD");
+    const s = await bakemState(u);
+    expect(s.purchases[0].currency).toBe("KWD");
+    expect(s.spent).toBe(100_000); // 100.000 KWD (3 decimals)
   });
   it("shares: create with an opening amount, top up, remove a top-up", async () => {
     const o = await makeOwner();

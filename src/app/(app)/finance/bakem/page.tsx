@@ -1,4 +1,5 @@
-import { pageOwner, bakemState } from "@/server/queries";
+import { pageOwner, bakemState, bakemCurrency } from "@/server/queries";
+import { CURRENCIES } from "@/lib/money";
 import { SpaceHeader } from "@/components/SpaceHeader";
 import { PageAddProvider, PageAddButton, PageAddPanel } from "@/components/PageAdd";
 import { Empty } from "@/components/ui";
@@ -7,7 +8,7 @@ import { formatMoney, fromMinor } from "@/lib/money";
 import { todayLocal } from "@/lib/time";
 import { fmtDate } from "@/lib/format";
 import { itemLabel } from "@/lib/bakem";
-import { OrderForm, PurchaseForm, PriceList, BakemTabs } from "./BakemForms";
+import { OrderForm, PurchaseForm, PriceList, BakemTabs, CurrencyPicker } from "./BakemForms";
 
 const SUPPLIES = ["Flour", "Yeast", "Milk", "Butter", "Eggs", "Sugar", "Honey", "Cream cheese", "Nutella", "Nido milk powder", "Ghee", "Cardamom", "Garlic", "Mozzarella", "Boxes", "Baking paper"];
 
@@ -24,7 +25,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const o = await pageOwner();
   const s = await bakemState(o);
-  const cur = o.defaultCurrency;
+  const cur = bakemCurrency(o);
   const today = todayLocal(o.timezone);
   const menu = s.menu.map((m) => ({ id: m.id, product: m.product, variant: m.variant, priceMinor: m.priceMinor, matchWords: m.matchWords, active: m.active }));
   const supplies = [...new Set([...SUPPLIES, ...s.purchases.flatMap((p) => p.items.map((x) => x.name))])];
@@ -47,7 +48,8 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
         </PageAddPanel>
       </PageAddProvider>
 
-      <div className="bk-summary mt-2 mb-8">
+      <div className="flex justify-end mt-1 mb-3"><CurrencyPicker value={cur} options={CURRENCIES} /></div>
+      <div className="bk-summary mb-8">
         <div className={`tile ${profit ? "slate" : "rust"} min-h-0 bk-net`}>
           <p className="t-small">{s.net === 0 ? "Even so far" : profit ? "In profit" : "In deficit"}</p>
           <p className="t-num text-[2.1rem] md:text-[2.6rem] mt-2">{profit ? "" : "−"}{formatMoney(Math.abs(s.net), cur)}</p>
