@@ -6,6 +6,7 @@ import { audit, UserError, type Ctx } from "../audit";
 import { toMinor, formatMoney, decimalsFor } from "@/lib/money";
 import { dmy } from "@/lib/time";
 import { STARTER_MENU, itemLabel } from "@/lib/bakem";
+import { PRICE_LIST, COST_KEYS } from "@/lib/bakem-costs";
 
 /* ───────────── Menu ───────────── */
 
@@ -24,9 +25,11 @@ export const bakeMenuSeed = defineOp({
   async run(ctx) {
     const existing = await ctx.tx.select({ id: bakeMenuItems.id }).from(bakeMenuItems).where(and(eq(bakeMenuItems.ownerId, ctx.ownerId), isNull(bakeMenuItems.deletedAt)));
     if (existing.length) throw new UserError("Your menu already has items");
-    await ctx.tx.insert(bakeMenuItems).values(STARTER_MENU.map((m, k) => ({ ownerId: ctx.ownerId, product: m.product, variant: m.variant, matchWords: m.matchWords, sort: k })));
+    const [u] = await ctx.tx.select({ settings: users.settings, cur: users.defaultCurrency }).from(users).where(eq(users.id, ctx.ownerId));
+    const cur = (u.settings.bakemCurrency as string | undefined) ?? u.cur;
+    await ctx.tx.insert(bakeMenuItems).values(STARTER_MENU.map((m, k) => ({ ownerId: ctx.ownerId, product: m.product, variant: m.variant, matchWords: m.matchWords, priceMinor: toMinor(String(m.price), cur), sort: k })));
     await audit(ctx, "bakem", "created", "bake_menu", null, `Added the starter menu (${STARTER_MENU.length} items)`);
-    return { id: null, message: `Menu added — ${STARTER_MENU.length} items. Add your prices.` };
+    return { id: null, message: `Menu added — ${STARTER_MENU.length} items with your prices` };
   },
 });
 
@@ -246,5 +249,48 @@ export const bakeCurrencySet = defineOp({
     }
     await audit(ctx, "bakem", "edited", "bake_settings", null, `bake^m now uses ${i.currency}`);
     return { id: null, message: `bake^m now uses ${i.currency}` };
+  },
+});
+
+/** Bring the menu in line with the price list: add sizes/flavours that are missing, fill prices that are empty. Never overwrites a price. */
+export const bakeMenuSync = defineOp({
+  name: "bakem.menu.sync", module: "bakem", label: "Add missing items from the price list", aiAllowed: false,
+  schema: z.object({ currency: zCurrency }),
+  summarize: () => "Add missing items and empty prices from the price list",
+  async run(ctx, i) {
+    const menu = await ctx.tx.select().from(bakeMenuItems).where(and(eq(bakeMenuItems.ownerId, ctx.ownerId), isNull(bakeMenuItems.deletedAt)));
+    const key = (p: string, v: string | null) => `${p}|${v ?? ""}`.toLowerCase().replace(/\s+/g, " ").trim();
+    let added = 0, priced = 0;
+    for (const [k, item] of PRICE_LIST.entries()) {
+      const have = menu.find((m) => key(m.product, m.variant) === key(item.product, item.variant));
+      if (!have) {
+        await ctx.tx.insert(bakeMenuItems).values({ ownerId: ctx.ownerId, product: item.product, variant: item.variant, matchWords: item.matchWords, priceMinor: toMinor(String(item.price), i.currency), sort: k });
+        added++;
+      } else {
+        const set: Partial<typeof bakeMenuItems.$inferInsert> = { sort: k };
+        if (have.priceMinor === null) { set.priceMinor = toMinor(String(item.price), i.currency); priced++; }
+        await ctx.tx.update(bakeMenuItems).set(set).where(eq(bakeMenuItems.id, have.id));
+      }
+    }
+    await audit(ctx, "bakem", "edited", "bake_menu", null, `Price list: added ${added} items, filled ${priced} prices`);
+    return { id: null, message: added || priced ? `Added ${added} item${added === 1 ? "" : "s"}, filled ${priced} price${priced === 1 ? "" : "s"}` : "Your menu already has everything" };
+  },
+});
+
+/** Pack prices and packaging costs used for costing (per owner; empty = the default from the price sheet). */
+export const bakeCostsSet = defineOp({
+  name: "bakem.costs.set", module: "bakem", label: "Save ingredient prices", aiAllowed: false,
+  schema: z.object({ prices: z.record(z.string(), z.union([zAmount, z.literal("")]).nullable()) }),
+  summarize: () => "Save ingredient and packaging prices",
+  async run(ctx, i) {
+    const [u] = await ctx.tx.select({ settings: users.settings }).from(users).where(eq(users.id, ctx.ownerId));
+    const next: Record<string, number> = {};
+    for (const [k, v] of Object.entries(i.prices)) {
+      if (!COST_KEYS.includes(k)) throw new UserError("Unknown item");
+      if (v) { const n = Number(v.replace(/,/g, "")); if (!Number.isFinite(n) || n < 0) throw new UserError("Enter a price", k); next[k] = n; }
+    }
+    await ctx.tx.update(users).set({ settings: { ...u.settings, bakemPackPrices: next }, updatedAt: ctx.now }).where(eq(users.id, ctx.ownerId));
+    await audit(ctx, "bakem", "edited", "bake_costs", null, "Updated ingredient prices");
+    return { id: null, message: "Prices saved" };
   },
 });

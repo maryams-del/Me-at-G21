@@ -1,0 +1,227 @@
+/**
+ * bake^m costing: ingredients (noon pack prices), the three recipes, packaging, and the price list.
+ * From the owner's "Cost per batch" sheet (prices checked on noon, 22 Nov 2026). Pack prices and packaging
+ * can be changed in the app (stored per owner); everything else is derived. Amounts are in major units (e.g. SAR).
+ */
+
+export type Ingredient = { name: string; pack: string; price: number; size: number; unit: "g" | "ml" | "pcs" | "portions" | "bundle" };
+
+export const INGREDIENTS = {
+  flour: { name: "All-purpose flour", pack: "Aloula All Purpose Patent Flour, 1 kg", price: 3.95, size: 1000, unit: "g" },
+  milk: { name: "Fresh milk", pack: "Almarai Fresh Full Fat Milk, 2.85 L", price: 16.5, size: 2850, unit: "ml" },
+  milkPowder: { name: "Milk powder", pack: "Almarai Full Cream Powder Milk, 400 g", price: 25.75, size: 400, unit: "g" },
+  eggs: { name: "Eggs", pack: "Rahima Premium White Eggs, 30", price: 23.5, size: 30, unit: "pcs" },
+  sugar: { name: "Sugar", pack: "SIS Fine Sugar, 5 kg", price: 42.25, size: 5000, unit: "g" },
+  oil: { name: "Sunflower oil", pack: "Halah Pure Sunflower Oil, 1.5 L", price: 15.95, size: 1500, unit: "ml" },
+  butter: { name: "Unsalted butter", pack: "Almarai Unsalted Butter, 200 g", price: 16.1, size: 200, unit: "g" },
+  yeast: { name: "Instant yeast", pack: "SAF Instant Yeast, 500 g", price: 19, size: 500, unit: "g" },
+  salt: { name: "Salt", pack: "remas Iodized Table Salt, 700 g", price: 2.25, size: 700, unit: "g" },
+  cheeseTriangles: { name: "Cheese triangles", pack: "La Vache Qui Rit, 32 portions", price: 20.95, size: 32, unit: "portions" },
+  honey: { name: "Honey", pack: "SARY Natural Honey, 1 kg", price: 36.85, size: 1000, unit: "g" },
+  nutella: { name: "Nutella", pack: "Nutella jar, 1 kg", price: 49.95, size: 1000, unit: "g" },
+  nido: { name: "Nido milk powder", pack: "Nido pouch, 2.25 kg", price: 106.95, size: 2250, unit: "g" },
+  bakingPowder: { name: "Baking powder", pack: "Al Alali Baking Powder, 100 g", price: 3.9, size: 100, unit: "g" },
+  cream: { name: "Cooking cream", pack: "Puck Cooking Cream, 200 ml", price: 7.9, size: 200, unit: "ml" },
+  cardamom: { name: "Cardamom (elaichi)", pack: "Zain Premium Cardamom, 100 g", price: 31.95, size: 100, unit: "g" },
+  garlicPowder: { name: "Garlic powder", pack: "Zeina Garlic Powder, 120 g", price: 6.75, size: 120, unit: "g" },
+  garlic: { name: "Fresh garlic", pack: "Garlic, 1 bundle (about 4 bulbs)", price: 2.95, size: 1, unit: "bundle" },
+  rosemary: { name: "Dried rosemary", pack: "Esnad Rosemary, 35 g", price: 9.75, size: 35, unit: "g" },
+  parsley: { name: "Dried parsley", pack: "Esnad Parsley, 22 g", price: 12.95, size: 22, unit: "g" },
+  mozzarella: { name: "Mozzarella", pack: "The Three Cows Mozzarella, 400 g", price: 25.05, size: 400, unit: "g" },
+  parmesan: { name: "Parmesan", pack: "Ladnah Parmesan Wedge, 150 g", price: 17.5, size: 150, unit: "g" },
+} satisfies Record<string, Ingredient>;
+export type IngredientKey = keyof typeof INGREDIENTS;
+
+export const PACKAGING = {
+  pkg_honey_small: { name: "Honeycomb · small round tray", price: 1.5 },
+  pkg_honey_mini: { name: "Honeycomb · mini loaf box", price: 1.5 },
+  pkg_honey_round: { name: "Honeycomb · round tray", price: 2 },
+  pkg_honey_feast: { name: "Honeycomb · feast deal (2 trays)", price: 4 },
+  pkg_jamun_10: { name: "Gulab jamun · 10", price: 1.5 },
+  pkg_jamun_20: { name: "Gulab jamun · 20", price: 2 },
+  pkg_jamun_40: { name: "Gulab jamun · 40", price: 3 },
+  pkg_garlic: { name: "Garlic bread", price: 2 },
+} as const;
+export type PackagingKey = keyof typeof PACKAGING;
+export const COST_KEYS = [...Object.keys(INGREDIENTS), ...Object.keys(PACKAGING)] as string[];
+
+/** Owner's own prices (from settings) over the defaults. */
+export type CostPrices = Record<string, number>;
+export function resolvePrices(overrides: unknown): CostPrices {
+  const out: CostPrices = {};
+  for (const [k, v] of Object.entries(INGREDIENTS)) out[k] = v.price;
+  for (const [k, v] of Object.entries(PACKAGING)) out[k] = v.price;
+  if (overrides && typeof overrides === "object") {
+    for (const [k, v] of Object.entries(overrides as Record<string, unknown>)) if (k in out && typeof v === "number" && v >= 0) out[k] = v;
+  }
+  return out;
+}
+
+export type RecipeLine = {
+  ing?: IngredientKey;
+  label?: string; // when it isn't a bought ingredient (e.g. water)
+  original: string;
+  used: number; // in the ingredient's pack unit
+  grams: string; // shown in the grams column
+  gramsN?: number; // for scaling
+  part?: "filling-cc" | "filling-nutella" | "cheesy";
+  note?: string;
+};
+export type Recipe = { key: "honeycomb" | "jamun" | "garlic"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
+
+export const NUTELLA_PER_PIECE_G = 15;
+
+export const RECIPES: Recipe[] = [
+  {
+    key: "honeycomb", name: "Honeycomb bread (khaliat nahal)", makes: "20 big balls", pieces: 20, utilities: 0.5546,
+    sections: [
+      { lines: [
+        { ing: "flour", original: "3½ cups", used: 440, grams: "440 g", gramsN: 440 },
+        { ing: "milk", original: "1 cup", used: 240, grams: "≈ 247 g (240 ml)", gramsN: 247 },
+        { ing: "milkPowder", original: "2 tbsp", used: 14, grams: "14 g", gramsN: 14 },
+        { ing: "eggs", original: "2 (1 dough + 1 egg wash)", used: 2, grams: "≈ 100 g (2 eggs)", gramsN: 100 },
+        { ing: "sugar", original: "3 tbsp dough + 1 cup syrup", used: 238, grams: "238 g (38 + 200)", gramsN: 238 },
+        { ing: "oil", original: "4 tbsp", used: 60, grams: "≈ 55 g (60 ml)", gramsN: 55 },
+        { ing: "butter", original: "4 tbsp, melted", used: 57, grams: "57 g", gramsN: 57 },
+        { ing: "yeast", original: "1½ tsp", used: 5, grams: "5 g", gramsN: 5 },
+        { ing: "salt", original: "½ tsp", used: 3, grams: "3 g", gramsN: 3 },
+        { ing: "honey", original: "1 tbsp", used: 21, grams: "21 g", gramsN: 21 },
+      ] },
+      { title: "Fillings", lines: [
+        { ing: "cheeseTriangles", original: "6–8 triangles", used: 8, grams: "≈ 120 g (8 × 15 g)", gramsN: 120, part: "filling-cc", note: "Cream cheese versions" },
+        { ing: "nutella", original: "about 1 tbsp per ball", used: NUTELLA_PER_PIECE_G * 20, grams: `≈ ${NUTELLA_PER_PIECE_G} g a ball, 300 g for 20`, gramsN: 300, part: "filling-nutella", note: "Nutella versions" },
+      ] },
+    ],
+    notes: ["No saffron in the syrup."],
+  },
+  {
+    key: "jamun", name: "Gulab jamun", makes: "40 pieces (or 30 big)", pieces: 40, utilities: 0.36,
+    sections: [
+      { lines: [
+        { ing: "nido", original: "2 cups", used: 240, grams: "240 g", gramsN: 240 },
+        { ing: "flour", original: "½ cup", used: 62, grams: "62 g", gramsN: 62 },
+        { ing: "salt", original: "a pinch", used: 1, grams: "≈ 1 g", gramsN: 1 },
+        { ing: "bakingPowder", original: "1 tsp", used: 4, grams: "4 g", gramsN: 4 },
+        { ing: "cream", original: "1½ boxes (200 ml each)", used: 300, grams: "≈ 300 g (300 ml)", gramsN: 300 },
+      ] },
+      { title: "Syrup", lines: [
+        { label: "Water", original: "3½ cups", used: 0, grams: "≈ 830 g (830 ml)", gramsN: 830 },
+        { ing: "sugar", original: "2½ cups", used: 500, grams: "≈ 500 g", gramsN: 500 },
+        { ing: "cardamom", original: "2–3 elaichi", used: 0.75, grams: "≈ 0.5–0.75 g", gramsN: 0.75 },
+      ] },
+      { title: "Frying", lines: [
+        { ing: "oil", original: "for deep frying", used: 250, grams: "≈ 230 g used up (250 ml)", gramsN: 230, note: "Oil soaked up or thrown away" },
+      ] },
+    ],
+  },
+  {
+    key: "garlic", name: "Pull-apart garlic bread", makes: "1 loaf (9×5-inch pan, about 12 pieces)", pieces: 1, utilities: 0.7,
+    sections: [
+      { lines: [
+        { ing: "yeast", original: "2 tsp", used: 6, grams: "6 g", gramsN: 6 },
+        { ing: "sugar", original: "1 tbsp", used: 12, grams: "12 g", gramsN: 12 },
+        { ing: "milk", original: "180 ml", used: 180, grams: "≈ 185 g (180 ml)", gramsN: 185 },
+        { ing: "butter", original: "43 g + 71 g + 14 g", used: 128, grams: "128 g (dough + garlic butter + brushing)", gramsN: 128 },
+        { ing: "eggs", original: "1", used: 1, grams: "≈ 50 g", gramsN: 50 },
+        { ing: "flour", original: "291 g", used: 291, grams: "291 g", gramsN: 291 },
+        { ing: "salt", original: "1¼ tsp", used: 7, grams: "7 g", gramsN: 7 },
+        { ing: "garlicPowder", original: "1 tsp", used: 3, grams: "3 g", gramsN: 3 },
+        { ing: "garlic", original: "4–5 cloves", used: 0.25, grams: "≈ 20–25 g", gramsN: 22 },
+        { ing: "rosemary", original: "2 tsp + 2 tsp", used: 2, grams: "≈ 2 g", gramsN: 2 },
+        { ing: "parsley", original: "2 tsp", used: 1, grams: "≈ 1 g", gramsN: 1 },
+      ] },
+      { title: "Cheesy version", lines: [
+        { ing: "mozzarella", original: "47.5 g", used: 47.5, grams: "47.5 g", gramsN: 47.5, part: "cheesy" },
+        { ing: "parmesan", original: "47.5 g", used: 47.5, grams: "47.5 g", gramsN: 47.5, part: "cheesy" },
+      ] },
+    ],
+  },
+];
+
+export const lineCost = (l: RecipeLine, p: CostPrices) => (l.ing ? (p[l.ing] / INGREDIENTS[l.ing].size) * l.used : 0);
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+const linesOf = (r: Recipe) => r.sections.flatMap((s) => s.lines);
+
+/** What one full recipe costs: the base (no fillings/cheese), each optional part, and utilities. */
+export function recipeCost(r: Recipe, p: CostPrices) {
+  const lines = linesOf(r).map((l) => ({ ...l, cost: lineCost(l, p) }));
+  const base = sum(lines.filter((l) => !l.part).map((l) => l.cost)) + r.utilities;
+  const part = (k: RecipeLine["part"]) => sum(lines.filter((l) => l.part === k).map((l) => l.cost));
+  return { lines, base, utilities: r.utilities, creamCheese: part("filling-cc"), nutella: part("filling-nutella"), cheesy: part("cheesy") };
+}
+
+/* ───── Price list (selling prices from the sheet) and how each menu item is costed ───── */
+
+const HONEY_SIZES = [
+  { name: "Small round (8 pcs)", pieces: 8, pkg: "pkg_honey_small", words: "small/small round/8 piece/8pc/8 pc" },
+  { name: "Mini loaf (10 pcs)", pieces: 10, pkg: "pkg_honey_mini", words: "mini/loaf/10 piece/10pc/10 pc" },
+  { name: "Round (20 pcs)", pieces: 20, pkg: "pkg_honey_round", words: "round/20 piece/20pc/20 pc" },
+  { name: "Feast deal (2 rounds)", pieces: 40, pkg: "pkg_honey_feast", words: "feast/deal/2 rounds/two rounds" },
+] as const;
+type Flavour = "classic" | "cc" | "nutella" | "hh" | "hpcc" | "hpnut";
+const HONEY_FLAVOURS: { key: Flavour; name: string; words: string; prices: [number, number, number, number] }[] = [
+  { key: "classic", name: "Classic", words: "classic/plain/original/no filling/without filling", prices: [14, 16, 30, 60] },
+  { key: "cc", name: "Cream cheese", words: "cream cheese/creamcheese/cheese filling", prices: [17, 21, 40, 79] },
+  { key: "nutella", name: "Nutella", words: "nutella/chocolate", prices: [25, 30, 58, 115] },
+  { key: "hh", name: "Half & half", words: "half and half/half half/half n half/mix/mixed/both/cream cheese and nutella/nutella and cream cheese", prices: [21, 26, 49, 97] },
+  { key: "hpcc", name: "Half plain & cream cheese", words: "half plain and cream cheese/plain and cream cheese/classic and cream cheese/half plain half cream cheese/half classic half cream cheese", prices: [16, 19, 35, 70] },
+  { key: "hpnut", name: "Half plain & Nutella", words: "half plain and nutella/plain and nutella/classic and nutella/half plain half nutella/half classic half nutella", prices: [20, 23, 44, 88] },
+];
+const HONEY_PRODUCT_WORDS = "honeycomb/honey comb/khaliat/khaliat nahal/nahal/honeycomb bread";
+
+export type PriceListItem = { product: string; variant: string; price: number; matchWords: string };
+export const PRICE_LIST: PriceListItem[] = [
+  ...HONEY_FLAVOURS.flatMap((f) => HONEY_SIZES.map((s, k) => ({ product: "Honeycomb bread", variant: `${f.name} · ${s.name}`, price: f.prices[k], matchWords: `${HONEY_PRODUCT_WORDS}, ${f.words}, ${s.words}` }))),
+  ...[[10, 18], [20, 32], [40, 62]].map(([n, price]) => ({ product: "Gulab jamun", variant: `${n} pcs`, price, matchWords: `gulab/jamun/gulab jamun, ${n} piece/${n}pc/${n} pc/${n} jamun/${n}` })),
+  { product: "Garlic bread", variant: "With cheese", price: 49, matchWords: "garlic/garlic bread/pull apart, with cheese/cheesy/cheese" },
+  { product: "Garlic bread", variant: "Without cheese", price: 35, matchWords: "garlic/garlic bread/pull apart, without cheese/no cheese/plain/classic" },
+];
+
+function honeyFlavour(v: string): Flavour {
+  const s = v.toLowerCase();
+  const half = /\bhalf\b/.test(s), plain = /\b(plain|classic|no filling)\b/.test(s), cc = /cream ?cheese/.test(s), nut = /nutella|chocolate/.test(s);
+  if (half && plain && cc) return "hpcc";
+  if (half && plain && nut) return "hpnut";
+  if ((cc && nut) || /half\s*(&|and|n)?\s*half/.test(s)) return "hh";
+  if (cc) return "cc";
+  if (nut) return "nutella";
+  return "classic";
+}
+function honeySize(v: string) {
+  const s = v.toLowerCase();
+  if (/feast/.test(s)) return HONEY_SIZES[3];
+  if (/small/.test(s)) return HONEY_SIZES[0];
+  if (/mini|loaf/.test(s)) return HONEY_SIZES[1];
+  if (/round/.test(s)) return HONEY_SIZES[2];
+  const n = Number(s.match(/(\d+)\s*(pcs|pieces|piece|pc)/)?.[1]);
+  return HONEY_SIZES.find((x) => x.pieces === n) ?? null;
+}
+
+/** Cost of one menu item (ingredients share + utilities + packaging), or null if it isn't one of the costed products. */
+export function itemCost(product: string, variant: string | null, p: CostPrices): { cost: number; detail: string } | null {
+  const prod = product.toLowerCase(), v = variant ?? "";
+  if (/honey|khaliat|nahal/.test(prod)) {
+    const size = honeySize(v);
+    if (!size) return null;
+    const r = recipeCost(RECIPES[0], p);
+    const per = r.base / RECIPES[0].pieces, cc = r.creamCheese / 20, nut = (p.nutella / INGREDIENTS.nutella.size) * NUTELLA_PER_PIECE_G;
+    const f = honeyFlavour(v);
+    const fill = { classic: 0, cc, nutella: nut, hh: (cc + nut) / 2, hpcc: cc / 2, hpnut: nut / 2 }[f];
+    const pkg = p[size.pkg];
+    return { cost: size.pieces * (per + fill) + pkg, detail: `${size.pieces} × ${(per + fill).toFixed(2)} + ${pkg.toFixed(2)} packaging` };
+  }
+  if (/jamun/.test(prod)) {
+    const n = Number(v.match(/(\d+)/)?.[1]);
+    if (!n) return null;
+    const r = recipeCost(RECIPES[1], p);
+    const per = r.base / RECIPES[1].pieces;
+    const pkgKey = n <= 10 ? "pkg_jamun_10" : n <= 20 ? "pkg_jamun_20" : "pkg_jamun_40";
+    return { cost: n * per + p[pkgKey], detail: `${n} × ${per.toFixed(2)} + ${p[pkgKey].toFixed(2)} packaging` };
+  }
+  if (/garlic/.test(prod)) {
+    const r = recipeCost(RECIPES[2], p);
+    const cheesy = /with cheese|cheesy/i.test(v) && !/without|no cheese/i.test(v);
+    return { cost: r.base + (cheesy ? r.cheesy : 0) + p.pkg_garlic, detail: `1 loaf${cheesy ? " + cheese" : ""} + ${p.pkg_garlic.toFixed(2)} packaging` };
+  }
+  return null;
+}

@@ -1,0 +1,81 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { api, toast } from "@/components/api";
+import { RECIPES, INGREDIENTS, PACKAGING, type CostPrices } from "@/lib/bakem-costs";
+
+const fmtG = (n: number) => (n >= 100 ? Math.round(n).toLocaleString("en") : n >= 10 ? (Math.round(n * 2) / 2).toLocaleString("en") : (Math.round(n * 100) / 100).toLocaleString("en"));
+const MULTS = [0.5, 1, 2, 3];
+
+/** Recipes: original amounts and grams, with a batch multiplier (grams scale; originals are for one recipe). */
+export function RecipeCards() {
+  const [mult, setMult] = useState(1);
+  return (
+    <div className="grid gap-5">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="t-small text-ink-2">Batches</span>
+        <div className="seg-tabs bk-mult" role="group" aria-label="How many batches">
+          {MULTS.map((m) => <button key={m} type="button" aria-pressed={mult === m} aria-selected={mult === m} onClick={() => setMult(m)}>{m === 0.5 ? "½" : m}×</button>)}
+        </div>
+      </div>
+      {RECIPES.map((r) => (
+        <section key={r.key} className="panel p-4 sm:p-5">
+          <h3 className="t-h2">{r.name}</h3>
+          <p className="t-small text-ink-2">Makes {r.makes}{mult !== 1 ? ` · ${mult === 0.5 ? "half" : `${mult}×`} recipe shown in grams` : ""}</p>
+          {r.sections.map((s, k) => (
+            <div key={k} className="mt-4">
+              {s.title && <h4 className="t-h3 mb-1">{s.title}</h4>}
+              <div className="bk-recipe" role="table" aria-label={`${r.name}${s.title ? ` · ${s.title}` : ""}`}>
+                <div role="row" className="bk-recipe-row t-meta"><span role="columnheader">Ingredient</span><span role="columnheader">Recipe</span><span role="columnheader">Grams{mult !== 1 ? ` (${mult === 0.5 ? "½" : mult}×)` : ""}</span></div>
+                {s.lines.map((l, i) => (
+                  <div role="row" key={i} className="bk-recipe-row t-small">
+                    <span role="cell">{l.ing ? INGREDIENTS[l.ing].name : l.label}{l.note && <span className="t-meta block">{l.note}</span>}</span>
+                    <span role="cell">{l.original}</span>
+                    <span role="cell" className="t-num">{mult === 1 || l.gramsN === undefined ? l.grams : `≈ ${fmtG(l.gramsN * mult)} g`}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          {r.notes?.map((n) => <p key={n} className="t-meta mt-3">{n}</p>)}
+        </section>
+      ))}
+      <p className="t-meta">Grams for liquids and eggs are close estimates (1 cup = 240 ml, a large egg ≈ 50 g, milk ≈ 1.03 g/ml, oil ≈ 0.92 g/ml).</p>
+    </div>
+  );
+}
+
+/** Pack prices and packaging costs, saved per owner. Empty = the price from the sheet. */
+export function CostPricesForm({ prices, currency }: { prices: CostPrices; currency: string }) {
+  const router = useRouter();
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(Object.keys(prices).map((k) => [k, String(prices[k])])));
+  const [busy, setBusy] = useState(false);
+  const dirty = Object.keys(prices).some((k) => String(prices[k]) !== vals[k]);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const out: Record<string, string | null> = {};
+      for (const [k, v] of Object.entries(vals)) {
+        const def = k in INGREDIENTS ? INGREDIENTS[k as keyof typeof INGREDIENTS].price : PACKAGING[k as keyof typeof PACKAGING].price;
+        const clean = v.replace(/[^\d.]/g, "");
+        out[k] = clean && Number(clean) !== def ? clean : null;
+      }
+      await api("/api/ops/bakem.costs.set", { prices: out });
+      toast("Prices saved");
+      router.refresh();
+    } catch (e) { toast((e as Error).message, "error"); } finally { setBusy(false); }
+  };
+  const row = (k: string, name: string, sub?: string) => (
+    <li key={k} className="bk-price-row">
+      <label htmlFor={`cp-${k}`} className="t-small min-w-0">{name}{sub && <span className="t-meta block">{sub}</span>}</label>
+      <input id={`cp-${k}`} className="input text-right" inputMode="decimal" aria-label={`${name} price (${currency})`} value={vals[k]} onChange={(e) => setVals({ ...vals, [k]: e.target.value.replace(/[^\d.]/g, "") })} />
+    </li>
+  );
+  return (
+    <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <div><h4 className="t-h3 mb-1">Ingredients (pack price)</h4><ul className="list">{Object.entries(INGREDIENTS).map(([k, v]) => row(k, v.name, v.pack))}</ul></div>
+      <div><h4 className="t-h3 mb-1">Packaging (each)</h4><ul className="list">{Object.entries(PACKAGING).map(([k, v]) => row(k, v.name))}</ul></div>
+      {dirty && <div className="flex justify-end"><button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save prices"}</button></div>}
+    </form>
+  );
+}

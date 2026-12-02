@@ -22,6 +22,9 @@ describe("shares and bake^m", () => {
     s = await bakemState(o);
     expect(s.net).toBe(2_500);
     expect(s.sold[0].qty).toBe(3);
+    // the price list fills in missing sizes without touching set prices
+    const sync = await runOp(o.id, "Asia/Riyadh", "bakem.menu.sync", { currency: "SAR" });
+    expect(sync.ok && sync.message).toMatch(/Added 0 items, filled 0 prices|already has everything/);
     // another owner can't use this menu
     const other = await makeOwner("other@example.com");
     await expect(op("bakem.order.create", { onDate: "2026-12-03", currency: "SAR", lines: [{ itemId: item.id, label: "x", qty: 1, unitPrice: "1" }] }, other.id)).rejects.toThrow(/menu/);
