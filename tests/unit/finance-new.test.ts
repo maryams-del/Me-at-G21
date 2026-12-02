@@ -52,3 +52,32 @@ describe("bake^m order reader", () => {
     ]);
   });
 });
+
+describe("bake^m costs (match the Cost per batch sheet)", async () => {
+  const { resolvePrices, itemCost, recipeCost, RECIPES } = await import("@/lib/bakem-costs");
+  const p = resolvePrices(null);
+  it("honeycomb batch, per-item costs", () => {
+    const r = recipeCost(RECIPES[0], p);
+    expect(r.base + r.creamCheese).toBeCloseTo(19.5986, 3);
+    expect(itemCost("Honeycomb bread", "Classic · Mini loaf (10 pcs)", p)!.cost).toBeCloseTo(8.6805, 3);
+    expect(itemCost("Honeycomb bread", "Nutella · Round (20 pcs)", p)!.cost).toBeCloseTo(31.3461, 3);
+    expect(itemCost("Honeycomb bread", "Half & half · Round (20 pcs)", p)!.cost).toBeCloseTo(26.4723, 3);
+    expect(itemCost("Honeycomb bread", "Half plain & cream cheese · Round (20 pcs)", p)!.cost).toBeCloseTo(18.9798, 3);
+    expect(itemCost("Honeycomb bread", "Classic · Small round (8 pcs)", p)!.cost).toBeCloseTo(7.2444, 3);
+  });
+  it("garlic bread and gulab jamun (with the 2½ cup sugar syrup)", () => {
+    expect(itemCost("Garlic bread", "Without cheese", p)!.cost).toBeCloseTo(18.3828, 3);
+    expect(itemCost("Garlic bread", "With cheese", p)!.cost).toBeCloseTo(26.8992, 3);
+    expect(recipeCost(RECIPES[1], p).base).toBeCloseTo(31.145, 2);
+  });
+  it("owner's pack prices override the sheet", () => {
+    const q = resolvePrices({ butter: 20, bogus: 1 });
+    expect(q.butter).toBe(20);
+    expect(itemCost("Garlic bread", "Without cheese", q)!.cost).toBeGreaterThan(itemCost("Garlic bread", "Without cheese", p)!.cost);
+  });
+  it("order reader: 'small round' beats 'round'", () => {
+    const menu = STARTER_MENU.map((m, i) => ({ id: String(i), ...m, priceMinor: 100 }));
+    expect(parseOrder("1 classic small round honeycomb", menu).lines[0].label).toBe("Honeycomb bread · Classic · Small round (8 pcs)");
+    expect(parseOrder("2 honeycomb half plain & cream cheese mini", menu).lines[0].label).toBe("Honeycomb bread · Half plain & cream cheese · Mini loaf (10 pcs)");
+  });
+});

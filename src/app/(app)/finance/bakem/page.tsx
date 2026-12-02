@@ -1,5 +1,5 @@
 import { pageOwner, bakemState, bakemCurrency } from "@/server/queries";
-import { CURRENCIES } from "@/lib/money";
+import { CURRENCIES, decimalsFor } from "@/lib/money";
 import { SpaceHeader } from "@/components/SpaceHeader";
 import { PageAddProvider, PageAddButton, PageAddPanel } from "@/components/PageAdd";
 import { Empty } from "@/components/ui";
@@ -9,6 +9,8 @@ import { todayLocal } from "@/lib/time";
 import { fmtDate } from "@/lib/format";
 import { itemLabel } from "@/lib/bakem";
 import { OrderForm, PurchaseForm, PriceList, BakemTabs, CurrencyPicker } from "./BakemForms";
+import { RecipeCards, CostPricesForm } from "./BakemCosts";
+import { resolvePrices, itemCost, recipeCost, RECIPES, INGREDIENTS, PRICE_LIST, NUTELLA_PER_PIECE_G } from "@/lib/bakem-costs";
 
 const SUPPLIES = ["Flour", "Yeast", "Milk", "Butter", "Eggs", "Sugar", "Honey", "Cream cheese", "Nutella", "Nido milk powder", "Ghee", "Cardamom", "Garlic", "Mozzarella", "Boxes", "Baking paper"];
 
@@ -30,6 +32,12 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
   const menu = s.menu.map((m) => ({ id: m.id, product: m.product, variant: m.variant, priceMinor: m.priceMinor, matchWords: m.matchWords, active: m.active }));
   const supplies = [...new Set([...SUPPLIES, ...s.purchases.flatMap((p) => p.items.map((x) => x.name))])];
   const profit = s.net >= 0;
+  const costPrices = resolvePrices(o.settings.bakemPackPrices);
+  const k2 = (p: string, v: string | null) => `${p}|${v ?? ""}`.toLowerCase();
+  const missing = PRICE_LIST.filter((x) => !s.menu.some((m) => k2(m.product, m.variant) === k2(x.product, x.variant))).length
+    + s.menu.filter((m) => m.priceMinor === null && PRICE_LIST.some((x) => k2(x.product, x.variant) === k2(m.product, m.variant))).length;
+  const unit = 10 ** decimalsFor(cur);
+  const money = (n: number) => formatMoney(Math.round(n * unit), cur);
 
   return (
     <>
@@ -103,6 +111,76 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
             </ul>
           </div>
         ) },
+        { key: "costs", label: "Costs", body: (
+          <div className="grid gap-6">
+            {missing > 0 && (
+              <div className="panel p-4 flex items-center justify-between gap-3 flex-wrap">
+                <p className="t-small">Your price list has {missing} size{missing === 1 ? "" : "s"} or price{missing === 1 ? "" : "s"} your menu doesn&apos;t yet (like the 8-piece small round).</p>
+                <OpButton op="bakem.menu.sync" input={{ currency: cur }} label="Add them" className="btn btn-sm btn-primary" />
+              </div>
+            )}
+            <section className="panel p-4 sm:p-5">
+              <h3 className="t-h2 mb-1">Each item</h3>
+              <p className="t-meta mb-3">Cost = ingredients + gas/electricity/water + packaging.</p>
+              {[...new Set(s.menu.filter((m) => m.active).map((m) => m.product))].map((prod) => (
+                <div key={prod} className="mt-4 first:mt-0">
+                  <h4 className="t-h3 mb-1">{prod}</h4>
+                  <div className="bk-cost" role="table" aria-label={`${prod}: price, cost and profit`}>
+                    <div role="row" className="bk-cost-row t-meta"><span role="columnheader">Item</span><span role="columnheader">Price</span><span role="columnheader">Cost</span><span role="columnheader">Profit</span></div>
+                    {s.menu.filter((m) => m.active && m.product === prod).map((m) => {
+                      const c = itemCost(m.product, m.variant, costPrices);
+                      const price = m.priceMinor !== null ? m.priceMinor / unit : null;
+                      const pr = c && price !== null ? price - c.cost : null;
+                      return (
+                        <div role="row" key={m.id} className="bk-cost-row t-small">
+                          <span role="cell" className="min-w-0">{m.variant ?? m.product}{c && <span className="t-meta block">{c.detail}</span>}</span>
+                          <span role="cell" className="t-num">{price !== null ? money(price) : "—"}</span>
+                          <span role="cell" className="t-num">{c ? money(c.cost) : "—"}</span>
+                          <span role="cell" className={`t-num${pr !== null && pr < 0 ? " bk-loss" : ""}`}>{pr !== null ? <>{money(pr)}<span className="t-meta block">{Math.round((pr / price!) * 100)}%</span></> : "—"}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </section>
+
+            <section className="grid gap-4">
+              <h3 className="t-h2">One full recipe</h3>
+              {RECIPES.map((r) => {
+                const rc = recipeCost(r, costPrices);
+                const nutPiece = (costPrices.nutella / INGREDIENTS.nutella.size) * NUTELLA_PER_PIECE_G;
+                return (
+                  <div key={r.key} className="panel p-4 sm:p-5">
+                    <div className="flex justify-between items-start gap-3">
+                      <div className="min-w-0"><p className="font-semibold">{r.name}</p><p className="t-meta">Makes {r.makes}</p></div>
+                      <div className="text-right shrink-0"><p className="t-num text-[1.5rem]">{money(rc.base)}</p>
+                        {r.pieces > 1 && <p className="t-meta">{money(rc.base / r.pieces)} a piece</p>}</div>
+                    </div>
+                    {r.key === "honeycomb" && <p className="t-small mt-2">+ {money(rc.creamCheese)} for cream cheese filling (8 triangles) · + {money(rc.nutella)} for Nutella ({NUTELLA_PER_PIECE_G} g a ball, {money(nutPiece)} each)</p>}
+                    {r.key === "garlic" && <p className="t-small mt-2">+ {money(rc.cheesy)} for the cheesy version (mozzarella + parmesan)</p>}
+                    <details className="mt-3 bk-details">
+                      <summary className="t-small">What it&apos;s made of</summary>
+                      <ul className="list mt-2">
+                        {rc.lines.filter((l) => l.ing).map((l, i) => (
+                          <li key={i} className="py-1.5 flex justify-between gap-3 t-small"><span className="min-w-0">{INGREDIENTS[l.ing!].name} <span className="t-meta">· {l.original}{l.part ? " (optional)" : ""}</span></span><span className="t-num shrink-0">{money(l.cost)}</span></li>
+                        ))}
+                        <li className="py-1.5 flex justify-between gap-3 t-small"><span>Gas, electricity & water</span><span className="t-num">{money(r.utilities)}</span></li>
+                      </ul>
+                    </details>
+                  </div>
+                );
+              })}
+            </section>
+
+            <details className="panel p-4 sm:p-5 bk-menu-edit">
+              <summary className="t-h3">Ingredient & packaging prices</summary>
+              <p className="t-meta mt-1 mb-3">From noon on 22 Nov 2026. Change any when prices move. Every cost above updates.</p>
+              <CostPricesForm prices={costPrices} currency={cur} />
+            </details>
+          </div>
+        ) },
+        { key: "recipes", label: "Recipes", body: <RecipeCards /> },
         { key: "menu", label: "Menu", body: menu.length === 0 ? <NoMenu /> : (
           <div className="grid gap-6">
             <div className="panel p-4 sm:p-5"><PriceList menu={menu} currency={cur} /></div>
