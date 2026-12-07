@@ -29,13 +29,20 @@ export const INGREDIENTS = {
   parsley: { name: "Dried parsley", pack: "Esnad Parsley, 22 g", price: 12.95, size: 22, unit: "g" },
   mozzarella: { name: "Mozzarella", pack: "The Three Cows Mozzarella, 400 g", price: 25.05, size: 400, unit: "g" },
   parmesan: { name: "Parmesan", pack: "Ladnah Parmesan Wedge, 150 g", price: 17.5, size: 150, unit: "g" },
-  chicken: { name: "Chicken breast", pack: "Chicken breast, 1 kg (Carrefour)", price: 28.95, size: 1000, unit: "g" },
+  chicken: { name: "Chicken mince", pack: "Chicken (breast / mince), 1 kg (Carrefour)", price: 28.95, size: 1000, unit: "g" },
   greenPepper: { name: "Green pepper (capsicum)", pack: "Green pepper, 1 kg (estimate)", price: 8, size: 1000, unit: "g" },
   olives: { name: "Green olives", pack: "Sliced green olives, 450 g jar (estimate)", price: 8, size: 450, unit: "g" },
   onion: { name: "Onion", pack: "Onions, 1 kg (estimate)", price: 4, size: 1000, unit: "g" },
   coriander: { name: "Fresh coriander", pack: "Coriander bunch, about 50 g (estimate)", price: 1, size: 50, unit: "g" },
   blackPepper: { name: "Black pepper", pack: "Ground black pepper, 100 g (Carrefour)", price: 9.95, size: 100, unit: "g" },
   sesame: { name: "Sesame seeds", pack: "Sesame seeds, 250 g (LuLu)", price: 7.5, size: 250, unit: "g" },
+  cumin: { name: "Cumin seeds", pack: "Cumin seeds, 100 g (estimate)", price: 6, size: 100, unit: "g" },
+  redChilli: { name: "Crushed red chilli", pack: "Crushed red chilli, 100 g (estimate)", price: 7, size: 100, unit: "g" },
+  mixedHerbs: { name: "Mixed herbs", pack: "Mixed herbs, 30 g (estimate)", price: 9, size: 30, unit: "g" },
+  chickenPowder: { name: "Chicken powder", pack: "Chicken powder (stock), 250 g (estimate)", price: 14, size: 250, unit: "g" },
+  soySauce: { name: "Soy sauce", pack: "Soy sauce, 250 ml (estimate)", price: 7, size: 250, unit: "ml" },
+  ketchup: { name: "Tomato ketchup", pack: "Ketchup, 500 g (estimate)", price: 8, size: 500, unit: "g" },
+  cheddar: { name: "Cheddar", pack: "Grated cheddar, 200 g (estimate)", price: 15, size: 200, unit: "g" },
 } satisfies Record<string, Ingredient>;
 export type IngredientKey = keyof typeof INGREDIENTS;
 
@@ -76,13 +83,12 @@ export type RecipeLine = {
   note?: string;
 };
 export type Tangzhong = { flourG: number; milkMl: number; restFlourG: number; restMilkMl: number };
-export type PerLoaf = { name: string; regular: string; extra: string }[];
-export type Recipe = { perLoaf?: PerLoaf; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
+export type Recipe = { /** Show a one-loaf table: every amount divided by this. */ oneLoaf?: number; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
 
 export const NUTELLA_PER_PIECE_G = 15;
-/** Extra chicken option: about 50 g more raw chicken per loaf, plus a spoonful more sauce. */
-export const EXTRA_CHICKEN_G = 50;
-const EXTRA_SAUCE = 0.25;
+/** Extra chicken option: about 80 g more mince per loaf (half as much again), plus a little more sauce and spice. */
+export const EXTRA_CHICKEN_G = 80;
+export const EXTRA_SAUCE = 0.6;
 
 export const RECIPES: Recipe[] = [
   {
@@ -153,12 +159,8 @@ export const RECIPES: Recipe[] = [
   },
   {
     key: "chicken", name: "Chicken bread", makes: "3 standard loaves (divide the dough by weight, about 270–280 g each)", pieces: 3, utilities: 0.45,
-    // A third of the batch filling per loaf; extra chicken adds about 50 g raw (≈ 40 g shredded).
-    perLoaf: [
-      { name: "Chicken", regular: "≈ 93 g raw (70 g shredded)", extra: "≈ 143 g raw (110 g shredded)" },
-      { name: "Green pepper (bell pepper)", regular: "20 g", extra: "20 g" },
-      { name: "Onion", regular: "≈ 7 g", extra: "≈ 7 g" },
-    ],
+    // Shows a "One loaf" table: every amount ÷ 3.
+    oneLoaf: 3,
     sections: [
       { title: "Dough (Fauzia's Kitchen)", lines: [
         { ing: "flour", original: "4 cups (all-purpose / patent)", used: 500, grams: "500 g", gramsN: 500 },
@@ -171,27 +173,37 @@ export const RECIPES: Recipe[] = [
         { ing: "eggs", original: "1", used: 1, grams: "≈ 50 g", gramsN: 50 },
         { label: "Slightly warm water", original: "as needed", used: 0, grams: "≈ 250 g, added slowly until medium-soft", gramsN: 250 },
       ] },
-      { title: "Chicken filling (FoodFusion + extra green pepper)", lines: [
-        { ing: "butter", original: "2 tbsp", used: 28, grams: "28 g", gramsN: 28 },
-        { ing: "onion", original: "a little, finely chopped", used: 20, grams: "≈ 20 g", gramsN: 20 },
-        { ing: "flour", original: "¼ cup", used: 31, grams: "31 g", gramsN: 31 },
-        { ing: "milk", original: "1 cup", used: 240, grams: "≈ 245 g (240 ml)", gramsN: 245 },
-        { ing: "salt", original: "½ tsp", used: 3, grams: "3 g", gramsN: 3 },
-        { ing: "blackPepper", original: "½ tsp", used: 1.2, grams: "≈ 1.2 g", gramsN: 1.2 },
-        { ing: "chicken", original: "boiled and shredded", used: 280, grams: "210 g cooked (≈ 280 g raw)", gramsN: 210 },
-        { ing: "greenPepper", original: "chopped (recipe + extra)", used: 60, grams: "≈ 60 g (about ½ a pepper)", gramsN: 60 },
-        { ing: "olives", original: "sliced", used: 20, grams: "≈ 20 g", gramsN: 20 },
-        { ing: "coriander", original: "2 tbsp, chopped", used: 4, grams: "≈ 4 g", gramsN: 4 },
+      { title: "Chicken filling (FoodFusion braided bread + capsicum)", lines: [
+        { ing: "oil", original: "3–4 tbsp", used: 52, grams: "≈ 48 g (3½ tbsp)", gramsN: 48 },
+        { ing: "garlic", original: "1 tbsp, chopped", used: 0.075, grams: "≈ 9 g (about 3 cloves)", gramsN: 9 },
+        { ing: "onion", original: "1 cup, chopped", used: 150, grams: "≈ 150 g (1 medium)", gramsN: 150 },
+        { ing: "greenPepper", original: "your addition, chopped", used: 120, grams: "≈ 120 g (1 medium)", gramsN: 120, note: "Not in FoodFusion's recipe" },
+        { ing: "chicken", original: "500 g mince", used: 500, grams: "500 g", gramsN: 500 },
+        { ing: "cumin", original: "1 tsp, roasted & crushed", used: 2, grams: "≈ 2 g", gramsN: 2 },
+        { ing: "blackPepper", original: "1 tsp", used: 2.5, grams: "≈ 2.5 g", gramsN: 2.5 },
+        { ing: "salt", original: "1 tsp (to taste)", used: 6, grams: "≈ 6 g", gramsN: 6 },
+        { ing: "redChilli", original: "2 tsp, crushed", used: 3, grams: "≈ 3 g", gramsN: 3 },
+        { ing: "mixedHerbs", original: "1 tsp", used: 1, grams: "≈ 1 g", gramsN: 1 },
+        { ing: "chickenPowder", original: "½ tbsp", used: 5, grams: "≈ 5 g", gramsN: 5 },
+        { ing: "flour", original: "2 tbsp", used: 16, grams: "≈ 16 g", gramsN: 16 },
+        { ing: "soySauce", original: "1 tbsp", used: 15, grams: "≈ 16 g (15 ml)", gramsN: 16 },
+        { ing: "ketchup", original: "2 tbsp", used: 34, grams: "≈ 34 g", gramsN: 34 },
+        { ing: "milk", original: "½ cup", used: 120, grams: "≈ 124 g (120 ml)", gramsN: 124 },
+        { ing: "cheddar", original: "½ cup, grated", used: 50, grams: "≈ 50 g", gramsN: 50 },
+        { ing: "coriander", original: "a handful, chopped", used: 10, grams: "≈ 10 g", gramsN: 10 },
       ] },
       { title: "Topping", lines: [
-        { ing: "eggs", original: "1, beaten, for glazing", used: 1, grams: "≈ 50 g", gramsN: 50 },
+        { ing: "mozzarella", original: "grated, over the filling", used: 90, grams: "≈ 90 g (about 30 g a loaf)", gramsN: 90, note: "No amount in the recipe — my estimate" },
+        { ing: "eggs", original: "1, beaten, for brushing", used: 1, grams: "≈ 50 g", gramsN: 50 },
+        { ing: "redChilli", original: "a pinch, crushed", used: 0.5, grams: "≈ 0.5 g", gramsN: 0.5 },
         { ing: "sesame", original: "a sprinkle", used: 5, grams: "≈ 5 g", gramsN: 5 },
-        { ing: "butter", original: "1 tbsp, brushed after baking", used: 14, grams: "≈ 14 g", gramsN: 14 },
+        { ing: "butter", original: "melted, brushed after baking", used: 14, grams: "≈ 14 g", gramsN: 14 },
       ] },
     ],
     notes: [
-      "Extra chicken loaf: add about 50 g raw chicken (≈ 40 g shredded) to that loaf's filling, plus a spoonful more sauce.",
-      "Let the filling cool completely before shaping, or the dough tears. Bake at 200 °C for about 25 minutes, then brush with butter.",
+      "Filling: sauté garlic and onion in the oil until soft, add the mince and brown it, then the capsicum, spices, herbs and chicken powder. Stir in the flour, soy sauce, ketchup and milk and cook until dry. Mix in the cheddar and coriander and let it cool completely.",
+      "Extra chicken loaf: cook about 80 g more mince with that loaf's filling (half as much again).",
+      "Bake at 200 °C for about 25 minutes (FoodFusion bakes at 180 °C for 20), then brush with melted butter.",
       "Keep refrigerated (no more than 2 hours out, 1 hour if hot). Best within 2 days.",
     ],
   },

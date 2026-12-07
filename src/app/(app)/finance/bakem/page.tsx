@@ -10,7 +10,7 @@ import { fmtDate } from "@/lib/format";
 import { itemLabel } from "@/lib/bakem";
 import { OrderForm, PurchaseForm, PriceList, BakemTabs, CurrencyPicker } from "./BakemForms";
 import { RecipeCards, CostPricesForm } from "./BakemCosts";
-import { resolvePrices, itemCost, recipeCost, ACTIVE_RECIPES, INGREDIENTS, PRICE_LIST, NUTELLA_PER_PIECE_G, EXTRA_CHICKEN_G } from "@/lib/bakem-costs";
+import { resolvePrices, itemCost, recipeCost, ACTIVE_RECIPES, INGREDIENTS, PRICE_LIST, NUTELLA_PER_PIECE_G, EXTRA_CHICKEN_G, EXTRA_SAUCE } from "@/lib/bakem-costs";
 
 const SUPPLIES = ["Flour", "Yeast", "Milk", "Butter", "Eggs", "Sugar", "Honey", "Cream cheese", "Nutella", "Nido milk powder", "Ghee", "Cardamom", "Garlic", "Mozzarella", "Boxes", "Baking paper"];
 
@@ -159,7 +159,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
                     </div>
                     {r.key === "honeycomb" && <p className="t-small mt-2">+ {money(rc.creamCheese)} for cream cheese filling (8 triangles) · + {money(rc.nutella)} for Nutella ({NUTELLA_PER_PIECE_G} g a ball, {money(nutPiece)} each)</p>}
                     {r.key === "garlic" && <p className="t-small mt-2">+ {money(rc.cheesy)} for the cheesy version (mozzarella + parmesan)</p>}
-                    {r.key === "chicken" && <p className="t-small mt-2">Extra chicken adds about {money((costPrices.chicken / INGREDIENTS.chicken.size) * EXTRA_CHICKEN_G + 0.25)} a loaf ({EXTRA_CHICKEN_G} g raw chicken + a little sauce)</p>}
+                    {r.key === "chicken" && <p className="t-small mt-2">Extra chicken adds about {money((costPrices.chicken / INGREDIENTS.chicken.size) * EXTRA_CHICKEN_G + EXTRA_SAUCE)} a loaf ({EXTRA_CHICKEN_G} g more mince + a little sauce)</p>}
                     <details className="mt-3 bk-details">
                       <summary className="t-small">What it&apos;s made of</summary>
                       <ul className="list mt-2">
