@@ -81,3 +81,20 @@ describe("bake^m costs (match the Cost per batch sheet)", async () => {
     expect(parseOrder("2 honeycomb half plain & cream cheese mini", menu).lines[0].label).toBe("Honeycomb bread · Half plain & cream cheese · Mini loaf (10 pcs)");
   });
 });
+
+describe("chicken bread", async () => {
+  const { resolvePrices, itemCost, recipeCost, RECIPES } = await import("@/lib/bakem-costs");
+  const p = resolvePrices(null);
+  it("costs about a third of a batch plus the box; extra chicken costs more", () => {
+    const batch = recipeCost(RECIPES.find((r) => r.key === "chicken")!, p).base;
+    const loaf = itemCost("Chicken bread", "Standard loaf", p)!.cost;
+    expect(loaf).toBeCloseTo(batch / 3 + 2, 5);
+    expect(loaf).toBeGreaterThan(8); expect(loaf).toBeLessThan(9.5);
+    expect(itemCost("Chicken bread", "Standard loaf, extra chicken", p)!.cost - loaf).toBeCloseTo(1.6975, 3);
+  });
+  it("reads the site's order line, including extra chicken", () => {
+    const menu = STARTER_MENU.map((m, i) => ({ id: String(i), ...m, priceMinor: m.price * 100 }));
+    expect(parseOrder("1 × Chicken bread – Standard loaf, Extra chicken – SAR 27", menu).lines.map((l) => l.label)).toEqual(["Chicken bread · Standard loaf, extra chicken"]);
+    expect(parseOrder("2 chicken bread", menu).lines[0]).toMatchObject({ qty: 2, label: "Chicken bread · Standard loaf" });
+  });
+});

@@ -10,18 +10,48 @@ const MULTS = [0.5, 1, 2, 3];
 /** Recipes: original amounts and grams, with a batch multiplier (grams scale; originals are for one recipe). */
 export function RecipeCards() {
   const [mult, setMult] = useState(1);
+  const [tz, setTz] = useState(false);
+  const g = (n: number) => `${fmtG(n * mult)}`;
   return (
     <div className="grid gap-5">
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="t-small text-ink-2">Batches</span>
-        <div className="seg-tabs bk-mult" role="group" aria-label="How many batches">
-          {MULTS.map((m) => <button key={m} type="button" aria-pressed={mult === m} aria-selected={mult === m} onClick={() => setMult(m)}>{m === 0.5 ? "½" : m}×</button>)}
+      <div className="flex items-center gap-x-5 gap-y-3 flex-wrap">
+        <div className="flex items-center gap-2">
+          <span className="t-small text-ink-2">Batches</span>
+          <div className="seg-tabs bk-mult" role="group" aria-label="How many batches">
+            {MULTS.map((m) => <button key={m} type="button" aria-pressed={mult === m} aria-selected={mult === m} onClick={() => setMult(m)}>{m === 0.5 ? "½" : m}×</button>)}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="t-small text-ink-2">Tangzhong</span>
+          <div className="seg-tabs bk-mult" role="group" aria-label="Tangzhong method">
+            {[false, true].map((on) => <button key={String(on)} type="button" aria-pressed={tz === on} aria-selected={tz === on} onClick={() => setTz(on)}>{on ? "On" : "Off"}</button>)}
+          </div>
         </div>
       </div>
+      {tz && (
+        <section className="panel p-4 sm:p-5">
+          <h3 className="t-h2">Tangzhong method</h3>
+          <p className="t-small text-ink-2">For softer bread that stays soft longer. Use <b>5% of the recipe&apos;s flour</b>, cooked with <b>5 times its weight in milk</b> (1 : 5). The recipe&apos;s total flour and milk stay the same; you&apos;re only moving some into the paste.</p>
+          <ol className="t-small grid gap-1.5 list-decimal pl-5 mt-3">
+            <li>Whisk the flour and milk in a small pan until there are no lumps.</li>
+            <li>Cook on <b>low heat, stirring all the time</b>, for 2–3 minutes, until it&apos;s thick like pudding and the spoon leaves lines. Take it off the heat straight away.</li>
+            <li>Spread it on a plate and cover with cling film touching the surface so no skin forms. It cools to lukewarm in about 10 minutes.</li>
+            <li>Add it to the bowl with the other wet ingredients, then mix the dough as usual.</li>
+          </ol>
+          <p className="t-meta mt-3">The dough feels stickier than usual. Don&apos;t add flour; hold back some of the water instead. Make the paste first and let it cool while you measure everything else.</p>
+        </section>
+      )}
       {RECIPES.map((r) => (
         <section key={r.key} className="panel p-4 sm:p-5">
           <h3 className="t-h2">{r.name}</h3>
           <p className="t-small text-ink-2">Makes {r.makes}{mult !== 1 ? ` · ${mult === 0.5 ? "half" : `${mult}×`} recipe shown in grams` : ""}</p>
+          {tz && r.tangzhong && (
+            <div className="bk-tz mt-4">
+              <p className="t-small font-semibold">Tangzhong paste</p>
+              <p className="t-small"><b className="t-num">{g(r.tangzhong.flourG)} g flour</b> + <b className="t-num">{g(r.tangzhong.milkMl)} ml milk</b></p>
+              <p className="t-meta">Rest of the dough: {g(r.tangzhong.restFlourG)} g flour + {g(r.tangzhong.restMilkMl)} ml milk</p>
+            </div>
+          )}
           {r.sections.map((s, k) => (
             <div key={k} className="mt-4">
               {s.title && <h4 className="t-h3 mb-1">{s.title}</h4>}

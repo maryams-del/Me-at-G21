@@ -29,6 +29,13 @@ export const INGREDIENTS = {
   parsley: { name: "Dried parsley", pack: "Esnad Parsley, 22 g", price: 12.95, size: 22, unit: "g" },
   mozzarella: { name: "Mozzarella", pack: "The Three Cows Mozzarella, 400 g", price: 25.05, size: 400, unit: "g" },
   parmesan: { name: "Parmesan", pack: "Ladnah Parmesan Wedge, 150 g", price: 17.5, size: 150, unit: "g" },
+  chicken: { name: "Chicken breast", pack: "Chicken breast, 1 kg (Carrefour)", price: 28.95, size: 1000, unit: "g" },
+  greenPepper: { name: "Green pepper (capsicum)", pack: "Green pepper, 1 kg (estimate)", price: 8, size: 1000, unit: "g" },
+  olives: { name: "Green olives", pack: "Sliced green olives, 450 g jar (estimate)", price: 8, size: 450, unit: "g" },
+  onion: { name: "Onion", pack: "Onions, 1 kg (estimate)", price: 4, size: 1000, unit: "g" },
+  coriander: { name: "Fresh coriander", pack: "Coriander bunch, about 50 g (estimate)", price: 1, size: 50, unit: "g" },
+  blackPepper: { name: "Black pepper", pack: "Ground black pepper, 100 g (Carrefour)", price: 9.95, size: 100, unit: "g" },
+  sesame: { name: "Sesame seeds", pack: "Sesame seeds, 250 g (LuLu)", price: 7.5, size: 250, unit: "g" },
 } satisfies Record<string, Ingredient>;
 export type IngredientKey = keyof typeof INGREDIENTS;
 
@@ -41,6 +48,7 @@ export const PACKAGING = {
   pkg_jamun_20: { name: "Gulab jamun · 20", price: 2 },
   pkg_jamun_40: { name: "Gulab jamun · 40", price: 3 },
   pkg_garlic: { name: "Garlic bread", price: 2 },
+  pkg_chicken: { name: "Chicken bread (loaf box)", price: 2 },
 } as const;
 export type PackagingKey = keyof typeof PACKAGING;
 export const COST_KEYS = [...Object.keys(INGREDIENTS), ...Object.keys(PACKAGING)] as string[];
@@ -67,9 +75,13 @@ export type RecipeLine = {
   part?: "filling-cc" | "filling-nutella" | "cheesy";
   note?: string;
 };
-export type Recipe = { key: "honeycomb" | "jamun" | "garlic"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
+export type Tangzhong = { flourG: number; milkMl: number; restFlourG: number; restMilkMl: number };
+export type Recipe = { tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
 
 export const NUTELLA_PER_PIECE_G = 15;
+/** Extra chicken option: about 50 g more raw chicken per loaf, plus a spoonful more sauce. */
+export const EXTRA_CHICKEN_G = 50;
+const EXTRA_SAUCE = 0.25;
 
 export const RECIPES: Recipe[] = [
   {
@@ -93,6 +105,8 @@ export const RECIPES: Recipe[] = [
       ] },
     ],
     notes: ["No saffron in the syrup."],
+    // 5% of the flour cooked with 5× its weight in milk (1 : 5); totals stay the same.
+    tangzhong: { flourG: 22, milkMl: 110, restFlourG: 418, restMilkMl: 130 },
   },
   {
     key: "jamun", name: "Gulab jamun", makes: "40 pieces (or 30 big)", pieces: 40, utilities: 0.36,
@@ -136,6 +150,44 @@ export const RECIPES: Recipe[] = [
       ] },
     ],
   },
+  {
+    key: "chicken", name: "Chicken bread", makes: "3 standard loaves (divide the dough by weight, about 270–280 g each)", pieces: 3, utilities: 0.45,
+    sections: [
+      { title: "Dough (Fauzia's Kitchen)", lines: [
+        { ing: "flour", original: "4 cups (all-purpose / patent)", used: 500, grams: "500 g", gramsN: 500 },
+        { ing: "yeast", original: "1 tbsp", used: 9, grams: "9 g", gramsN: 9 },
+        { ing: "milkPowder", original: "2 tbsp (optional)", used: 14, grams: "14 g", gramsN: 14 },
+        { ing: "salt", original: "1 tsp", used: 6, grams: "6 g", gramsN: 6 },
+        { ing: "sugar", original: "1 tsp", used: 4, grams: "4 g", gramsN: 4 },
+        { ing: "bakingPowder", original: "¼ tsp", used: 1, grams: "1 g", gramsN: 1 },
+        { ing: "oil", original: "¼ cup (60 ml)", used: 60, grams: "≈ 55 g (60 ml)", gramsN: 55 },
+        { ing: "eggs", original: "1", used: 1, grams: "≈ 50 g", gramsN: 50 },
+        { label: "Slightly warm water", original: "as needed", used: 0, grams: "≈ 250 g, added slowly until medium-soft", gramsN: 250 },
+      ] },
+      { title: "Chicken filling (FoodFusion + extra green pepper)", lines: [
+        { ing: "butter", original: "2 tbsp", used: 28, grams: "28 g", gramsN: 28 },
+        { ing: "onion", original: "a little, finely chopped", used: 20, grams: "≈ 20 g", gramsN: 20 },
+        { ing: "flour", original: "¼ cup", used: 31, grams: "31 g", gramsN: 31 },
+        { ing: "milk", original: "1 cup", used: 240, grams: "≈ 245 g (240 ml)", gramsN: 245 },
+        { ing: "salt", original: "½ tsp", used: 3, grams: "3 g", gramsN: 3 },
+        { ing: "blackPepper", original: "½ tsp", used: 1.2, grams: "≈ 1.2 g", gramsN: 1.2 },
+        { ing: "chicken", original: "boiled and shredded", used: 280, grams: "210 g cooked (≈ 280 g raw)", gramsN: 210 },
+        { ing: "greenPepper", original: "chopped (recipe + extra)", used: 60, grams: "≈ 60 g (about ½ a pepper)", gramsN: 60 },
+        { ing: "olives", original: "sliced", used: 20, grams: "≈ 20 g", gramsN: 20 },
+        { ing: "coriander", original: "2 tbsp, chopped", used: 4, grams: "≈ 4 g", gramsN: 4 },
+      ] },
+      { title: "Topping", lines: [
+        { ing: "eggs", original: "1, beaten, for glazing", used: 1, grams: "≈ 50 g", gramsN: 50 },
+        { ing: "sesame", original: "a sprinkle", used: 5, grams: "≈ 5 g", gramsN: 5 },
+        { ing: "butter", original: "1 tbsp, brushed after baking", used: 14, grams: "≈ 14 g", gramsN: 14 },
+      ] },
+    ],
+    notes: [
+      "Extra chicken loaf: add about 50 g raw chicken (≈ 40 g shredded) to that loaf's filling, plus a spoonful more sauce.",
+      "Let the filling cool completely before shaping, or the dough tears. Bake at 200 °C for about 25 minutes, then brush with butter.",
+      "Keep refrigerated (no more than 2 hours out, 1 hour if hot). Best within 2 days.",
+    ],
+  },
 ];
 
 export const lineCost = (l: RecipeLine, p: CostPrices) => (l.ing ? (p[l.ing] / INGREDIENTS[l.ing].size) * l.used : 0);
@@ -175,6 +227,9 @@ export const PRICE_LIST: PriceListItem[] = [
   ...[[10, 18], [20, 32], [40, 62]].map(([n, price]) => ({ product: "Gulab jamun", variant: `${n} pcs`, price, matchWords: `gulab/jamun/gulab jamun, ${n} piece/${n}pc/${n} pc/${n} jamun/${n}` })),
   { product: "Garlic bread", variant: "With cheese", price: 49, matchWords: "garlic/garlic bread/pull apart, with cheese/cheesy/cheese" },
   { product: "Garlic bread", variant: "Without cheese", price: 35, matchWords: "garlic/garlic bread/pull apart, without cheese/no cheese/plain/classic" },
+  // "chicken bread" only (not bare "chicken"), so "…, Extra chicken" stays on the same line.
+  { product: "Chicken bread", variant: "Standard loaf", price: 22, matchWords: "chicken bread/chicken loaf" },
+  { product: "Chicken bread", variant: "Standard loaf, extra chicken", price: 27, matchWords: "chicken bread/chicken loaf, extra chicken/double chicken/more chicken" },
 ];
 
 function honeyFlavour(v: string): Flavour {
@@ -217,6 +272,12 @@ export function itemCost(product: string, variant: string | null, p: CostPrices)
     const per = r.base / RECIPES[1].pieces;
     const pkgKey = n <= 10 ? "pkg_jamun_10" : n <= 20 ? "pkg_jamun_20" : "pkg_jamun_40";
     return { cost: n * per + p[pkgKey], detail: `${n} × ${per.toFixed(2)} + ${p[pkgKey].toFixed(2)} packaging` };
+  }
+  if (/chicken/.test(prod)) {
+    const r = recipeCost(RECIPES.find((x) => x.key === "chicken")!, p);
+    const per = r.base / 3;
+    const extra = /extra|double|more chicken/i.test(v) ? (p.chicken / INGREDIENTS.chicken.size) * EXTRA_CHICKEN_G + EXTRA_SAUCE : 0;
+    return { cost: per + extra + p.pkg_chicken, detail: `⅓ batch${extra ? " + extra chicken" : ""} + ${p.pkg_chicken.toFixed(2)} box` };
   }
   if (/garlic/.test(prod)) {
     const r = recipeCost(RECIPES[2], p);
