@@ -90,8 +90,8 @@ describe("chicken bread", async () => {
     const batch = recipeCost(RECIPES.find((r) => r.key === "chicken")!, p).base;
     const loaf = itemCost("Chicken bread", "Standard loaf", p)!.cost;
     expect(loaf).toBeCloseTo(batch / 3 + 2, 5);
-    expect(loaf).toBeGreaterThan(8); expect(loaf).toBeLessThan(9.5);
-    expect(itemCost("Chicken bread", "Standard loaf, extra chicken", p)!.cost - loaf).toBeCloseTo(1.6975, 3);
+    expect(loaf).toBeGreaterThan(13); expect(loaf).toBeLessThan(15.5); // FoodFusion braided-bread filling: 500 g mince a batch
+    expect(itemCost("Chicken bread", "Standard loaf, extra chicken", p)!.cost - loaf).toBeCloseTo(0.08 * 28.95 + 0.6, 3);
   });
   it("reads the site's order line, including extra chicken", () => {
     const menu = PRICE_LIST.map((m, i) => ({ id: String(i), ...m, priceMinor: m.price * 100 }));

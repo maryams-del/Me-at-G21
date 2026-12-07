@@ -831,3 +831,4 @@ body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; hei
 @media (min-width: 700px) { .bk-tabs { grid-auto-columns: minmax(0, 1fr); max-width: 40rem; } }
 .bk-tz { display: grid; gap: .2rem; padding: .75rem .9rem; border-radius: 16px; background: color-mix(in srgb, var(--mustard) 14%, transparent); }
 .bk-mult button { padding: 0 .8rem; min-width: 2.6rem; }
+.bk-recipe-2 .bk-recipe-row { grid-template-columns: minmax(0, 1fr) auto; }

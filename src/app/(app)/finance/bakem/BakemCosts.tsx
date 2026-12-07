@@ -6,6 +6,8 @@ import { ACTIVE_RECIPES, ACTIVE_COST_KEYS, INGREDIENTS, PACKAGING, type CostPric
 
 const fmtG = (n: number) => (n >= 100 ? Math.round(n).toLocaleString("en") : n >= 10 ? (Math.round(n * 2) / 2).toLocaleString("en") : (Math.round(n * 100) / 100).toLocaleString("en"));
 const MULTS = [0.5, 1, 2, 3];
+/** Kitchen-friendly grams: whole above 10 g, halves from 1–10 g, one decimal below 1 g. */
+const kg = (n: number) => (n >= 10 ? String(Math.round(n)) : n >= 1 ? String(Math.round(n * 2) / 2) : String(Math.max(0.1, Math.round(n * 10) / 10)));
 
 /** Recipes: original amounts and grams, with a batch multiplier (grams scale; originals are for one recipe). */
 export function RecipeCards() {
@@ -67,17 +69,24 @@ export function RecipeCards() {
               </div>
             </div>
           ))}
-          {r.perLoaf && (
-            <div className="mt-4">
-              <h4 className="t-h3 mb-1">Per loaf</h4>
-              <div className="bk-recipe" role="table" aria-label={`${r.name}: filling per loaf`}>
-                <div role="row" className="bk-recipe-row t-meta"><span role="columnheader">Filling</span><span role="columnheader">Regular loaf</span><span role="columnheader">Extra chicken</span></div>
-                {r.perLoaf.map((x) => (
-                  <div role="row" key={x.name} className="bk-recipe-row t-small"><span role="cell">{x.name}</span><span role="cell">{x.regular}</span><span role="cell" className="t-num">{x.extra}</span></div>
-                ))}
-              </div>
-              <p className="t-meta mt-1">Each loaf also gets a third of the sauce (butter, flour, milk), olives and coriander. These don&apos;t change with the batch switch.</p>
-            </div>
+          {r.oneLoaf && (
+            <details className="mt-4 bk-details" open>
+              <summary className="t-h3">One loaf (⅓ of the recipe)</summary>
+              {r.sections.map((s, k) => (
+                <div key={k} className="mt-2">
+                  {s.title && <p className="t-meta mb-1">{s.title}</p>}
+                  <div className="bk-recipe bk-recipe-2" role="table" aria-label={`${r.name}: one loaf${s.title ? ` · ${s.title}` : ""}`}>
+                    {s.lines.map((l, i) => (
+                      <div role="row" key={i} className="bk-recipe-row t-small">
+                        <span role="cell">{l.ing ? INGREDIENTS[l.ing].name : l.label}</span>
+                        <span role="cell" className="t-num">{l.ing === "eggs" ? `⅓ egg (≈ ${kg((l.gramsN ?? 50) / r.oneLoaf!)} g)` : l.gramsN !== undefined ? `≈ ${kg(l.gramsN / r.oneLoaf!)} g` : l.grams}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <p className="t-meta mt-2">Easiest with the egg: beat 1 egg, use about 17 g in the dough and brush the rest on top. Divide the dough by weight so every loaf matches.</p>
+            </details>
           )}
           {r.notes?.map((n) => <p key={n} className="t-meta mt-3">{n}</p>)}
         </section>
