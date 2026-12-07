@@ -10,7 +10,7 @@ import { fmtDate } from "@/lib/format";
 import { itemLabel } from "@/lib/bakem";
 import { OrderForm, PurchaseForm, PriceList, BakemTabs, CurrencyPicker } from "./BakemForms";
 import { RecipeCards, CostPricesForm } from "./BakemCosts";
-import { resolvePrices, itemCost, recipeCost, RECIPES, INGREDIENTS, PRICE_LIST, NUTELLA_PER_PIECE_G, EXTRA_CHICKEN_G } from "@/lib/bakem-costs";
+import { resolvePrices, itemCost, recipeCost, ACTIVE_RECIPES, INGREDIENTS, PRICE_LIST, NUTELLA_PER_PIECE_G, EXTRA_CHICKEN_G } from "@/lib/bakem-costs";
 
 const SUPPLIES = ["Flour", "Yeast", "Milk", "Butter", "Eggs", "Sugar", "Honey", "Cream cheese", "Nutella", "Nido milk powder", "Ghee", "Cardamom", "Garlic", "Mozzarella", "Boxes", "Baking paper"];
 
@@ -34,8 +34,8 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
   const profit = s.net >= 0;
   const costPrices = resolvePrices(o.settings.bakemPackPrices);
   const k2 = (p: string, v: string | null) => `${p}|${v ?? ""}`.toLowerCase();
-  const missing = PRICE_LIST.filter((x) => !s.menu.some((m) => k2(m.product, m.variant) === k2(x.product, x.variant))).length
-    + s.menu.filter((m) => m.priceMinor === null && PRICE_LIST.some((x) => k2(x.product, x.variant) === k2(m.product, m.variant))).length;
+  const missing = PRICE_LIST.filter((x) => !x.retired && !s.menu.some((m) => k2(m.product, m.variant) === k2(x.product, x.variant))).length
+    + s.menu.filter((m) => m.active && m.priceMinor === null && PRICE_LIST.some((x) => !x.retired && k2(x.product, x.variant) === k2(m.product, m.variant))).length;
   const unit = 10 ** decimalsFor(cur);
   const money = (n: number) => formatMoney(Math.round(n * unit), cur);
 
@@ -147,7 +147,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
 
             <section className="grid gap-4">
               <h3 className="t-h2">One full recipe</h3>
-              {RECIPES.map((r) => {
+              {ACTIVE_RECIPES.map((r) => {
                 const rc = recipeCost(r, costPrices);
                 const nutPiece = (costPrices.nutella / INGREDIENTS.nutella.size) * NUTELLA_PER_PIECE_G;
                 return (
@@ -207,7 +207,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
   );
 }
 
-/** "Honeycomb bread · Cream cheese · Round (20 pcs)" → "Honeycomb cream cheese · Round (20 pcs)"; "Gulab jamun · 20 pcs" → "Gulab jamun 20 pcs". */
+/** "Honeycomb bread · Cream cheese · Round (20 pcs)" → "Honeycomb cream cheese · Round (20 pcs)"; "Chicken bread · Standard loaf" → "Chicken standard loaf". */
 function shortLabel(label: string) {
   const [p, ...rest] = label.split(" · ");
   if (!rest.length) return label;
@@ -218,7 +218,7 @@ function shortLabel(label: string) {
 function NoMenu() {
   return (
     <Empty action={<OpButton op="bakem.menu.seed" input={{}} label="Add the bake^m menu" className="btn btn-primary" />}>
-      Your menu is empty. Start with honeycomb bread (4 flavours × 3 sizes), gulab jamun (10/20/40) and garlic bread, then add your prices.
+      Your menu is empty. Start with honeycomb bread, garlic bread and chicken bread at your price-list prices.
     </Empty>
   );
 }

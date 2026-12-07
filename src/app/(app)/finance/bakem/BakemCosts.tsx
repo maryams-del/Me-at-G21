@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, toast } from "@/components/api";
-import { RECIPES, INGREDIENTS, PACKAGING, type CostPrices } from "@/lib/bakem-costs";
+import { ACTIVE_RECIPES, ACTIVE_COST_KEYS, INGREDIENTS, PACKAGING, type CostPrices } from "@/lib/bakem-costs";
 
 const fmtG = (n: number) => (n >= 100 ? Math.round(n).toLocaleString("en") : n >= 10 ? (Math.round(n * 2) / 2).toLocaleString("en") : (Math.round(n * 100) / 100).toLocaleString("en"));
 const MULTS = [0.5, 1, 2, 3];
@@ -41,7 +41,7 @@ export function RecipeCards() {
           <p className="t-meta mt-3">The dough feels stickier than usual. Don&apos;t add flour; hold back some of the water instead. Make the paste first and let it cool while you measure everything else.</p>
         </section>
       )}
-      {RECIPES.map((r) => (
+      {ACTIVE_RECIPES.map((r) => (
         <section key={r.key} className="panel p-4 sm:p-5">
           <h3 className="t-h2">{r.name}</h3>
           <p className="t-small text-ink-2">Makes {r.makes}{mult !== 1 ? ` · ${mult === 0.5 ? "half" : `${mult}×`} recipe shown in grams` : ""}</p>
@@ -103,8 +103,8 @@ export function CostPricesForm({ prices, currency }: { prices: CostPrices; curre
   );
   return (
     <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <div><h4 className="t-h3 mb-1">Ingredients (pack price)</h4><ul className="list">{Object.entries(INGREDIENTS).map(([k, v]) => row(k, v.name, v.pack))}</ul></div>
-      <div><h4 className="t-h3 mb-1">Packaging (each)</h4><ul className="list">{Object.entries(PACKAGING).map(([k, v]) => row(k, v.name))}</ul></div>
+      <div><h4 className="t-h3 mb-1">Ingredients (pack price)</h4><ul className="list">{Object.entries(INGREDIENTS).filter(([k]) => ACTIVE_COST_KEYS.has(k)).map(([k, v]) => row(k, v.name, v.pack))}</ul></div>
+      <div><h4 className="t-h3 mb-1">Packaging (each)</h4><ul className="list">{Object.entries(PACKAGING).filter(([k]) => ACTIVE_COST_KEYS.has(k)).map(([k, v]) => row(k, v.name))}</ul></div>
       {dirty && <div className="flex justify-end"><button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save prices"}</button></div>}
     </form>
   );

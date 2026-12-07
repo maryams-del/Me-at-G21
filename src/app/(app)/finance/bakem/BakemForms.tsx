@@ -95,7 +95,7 @@ export function OrderForm({ menu, currency, today, initial }: {
       {pasteOpen ? (
         <label className="field">
           <span className="label">Paste the order message</span>
-          <textarea className="textarea" rows={5} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={"e.g.\n2x Honeycomb bread – Cream cheese, Round\n1x Gulab jamun 20 pcs"} />
+          <textarea className="textarea" rows={5} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={"e.g.\n2x Honeycomb bread – Cream cheese, Round\n1x Chicken bread – Standard loaf"} />
           <button type="button" className="btn btn-sm justify-self-start" disabled={!message.trim()} onClick={fill}><Icon name="check" size={15} />Fill in from message</button>
         </label>
       ) : (
