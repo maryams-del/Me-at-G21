@@ -67,6 +67,18 @@ export function RecipeCards() {
               </div>
             </div>
           ))}
+          {r.perLoaf && (
+            <div className="mt-4">
+              <h4 className="t-h3 mb-1">Per loaf</h4>
+              <div className="bk-recipe" role="table" aria-label={`${r.name}: filling per loaf`}>
+                <div role="row" className="bk-recipe-row t-meta"><span role="columnheader">Filling</span><span role="columnheader">Regular loaf</span><span role="columnheader">Extra chicken</span></div>
+                {r.perLoaf.map((x) => (
+                  <div role="row" key={x.name} className="bk-recipe-row t-small"><span role="cell">{x.name}</span><span role="cell">{x.regular}</span><span role="cell" className="t-num">{x.extra}</span></div>
+                ))}
+              </div>
+              <p className="t-meta mt-1">Each loaf also gets a third of the sauce (butter, flour, milk), olives and coriander. These don&apos;t change with the batch switch.</p>
+            </div>
+          )}
           {r.notes?.map((n) => <p key={n} className="t-meta mt-3">{n}</p>)}
         </section>
       ))}

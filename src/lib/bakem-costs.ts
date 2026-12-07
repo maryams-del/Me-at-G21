@@ -76,7 +76,8 @@ export type RecipeLine = {
   note?: string;
 };
 export type Tangzhong = { flourG: number; milkMl: number; restFlourG: number; restMilkMl: number };
-export type Recipe = { /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
+export type PerLoaf = { name: string; regular: string; extra: string }[];
+export type Recipe = { perLoaf?: PerLoaf; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
 
 export const NUTELLA_PER_PIECE_G = 15;
 /** Extra chicken option: about 50 g more raw chicken per loaf, plus a spoonful more sauce. */
@@ -152,6 +153,12 @@ export const RECIPES: Recipe[] = [
   },
   {
     key: "chicken", name: "Chicken bread", makes: "3 standard loaves (divide the dough by weight, about 270–280 g each)", pieces: 3, utilities: 0.45,
+    // A third of the batch filling per loaf; extra chicken adds about 50 g raw (≈ 40 g shredded).
+    perLoaf: [
+      { name: "Chicken", regular: "≈ 93 g raw (70 g shredded)", extra: "≈ 143 g raw (110 g shredded)" },
+      { name: "Green pepper (bell pepper)", regular: "20 g", extra: "20 g" },
+      { name: "Onion", regular: "≈ 7 g", extra: "≈ 7 g" },
+    ],
     sections: [
       { title: "Dough (Fauzia's Kitchen)", lines: [
         { ing: "flour", original: "4 cups (all-purpose / patent)", used: 500, grams: "500 g", gramsN: 500 },
