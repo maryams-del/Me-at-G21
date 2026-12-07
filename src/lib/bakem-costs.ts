@@ -76,7 +76,7 @@ export type RecipeLine = {
   note?: string;
 };
 export type Tangzhong = { flourG: number; milkMl: number; restFlourG: number; restMilkMl: number };
-export type Recipe = { tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
+export type Recipe = { /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
 
 export const NUTELLA_PER_PIECE_G = 15;
 /** Extra chicken option: about 50 g more raw chicken per loaf, plus a spoonful more sauce. */
@@ -109,7 +109,7 @@ export const RECIPES: Recipe[] = [
     tangzhong: { flourG: 22, milkMl: 110, restFlourG: 418, restMilkMl: 130 },
   },
   {
-    key: "jamun", name: "Gulab jamun", makes: "40 pieces (or 30 big)", pieces: 40, utilities: 0.36,
+    key: "jamun", name: "Gulab jamun", makes: "40 pieces (or 30 big)", pieces: 40, utilities: 0.36, retired: true,
     sections: [
       { lines: [
         { ing: "nido", original: "2 cups", used: 240, grams: "240 g", gramsN: 240 },
@@ -221,10 +221,10 @@ const HONEY_FLAVOURS: { key: Flavour; name: string; words: string; prices: [numb
 ];
 const HONEY_PRODUCT_WORDS = "honeycomb/honey comb/khaliat/khaliat nahal/nahal/honeycomb bread";
 
-export type PriceListItem = { product: string; variant: string; price: number; matchWords: string };
+export type PriceListItem = { product: string; variant: string; price: number; matchWords: string; /** Off the menu (e.g. gulab jamun): not added or re-priced. */ retired?: boolean };
 export const PRICE_LIST: PriceListItem[] = [
   ...HONEY_FLAVOURS.flatMap((f) => HONEY_SIZES.map((s, k) => ({ product: "Honeycomb bread", variant: `${f.name} · ${s.name}`, price: f.prices[k], matchWords: `${HONEY_PRODUCT_WORDS}, ${f.words}, ${s.words}` }))),
-  ...[[10, 18], [20, 32], [40, 62]].map(([n, price]) => ({ product: "Gulab jamun", variant: `${n} pcs`, price, matchWords: `gulab/jamun/gulab jamun, ${n} piece/${n}pc/${n} pc/${n} jamun/${n}` })),
+  ...[[10, 18], [20, 32], [40, 62]].map(([n, price]) => ({ product: "Gulab jamun", variant: `${n} pcs`, price, matchWords: `gulab/jamun/gulab jamun, ${n} piece/${n}pc/${n} pc/${n} jamun/${n}`, retired: true })),
   { product: "Garlic bread", variant: "With cheese", price: 49, matchWords: "garlic/garlic bread/pull apart, with cheese/cheesy/cheese" },
   { product: "Garlic bread", variant: "Without cheese", price: 35, matchWords: "garlic/garlic bread/pull apart, without cheese/no cheese/plain/classic" },
   // "chicken bread" only (not bare "chicken"), so "…, Extra chicken" stays on the same line.
@@ -286,3 +286,11 @@ export function itemCost(product: string, variant: string | null, p: CostPrices)
   }
   return null;
 }
+
+/** Recipes on the menu now, and the ingredient / packaging prices they use (for the price form). */
+export const ACTIVE_RECIPES = RECIPES.filter((r) => !r.retired);
+export const ACTIVE_COST_KEYS = new Set<string>([
+  ...ACTIVE_RECIPES.flatMap((r) => r.sections.flatMap((s) => s.lines.map((l) => l.ing).filter((x): x is IngredientKey => !!x))),
+  "nutella",
+  ...Object.keys(PACKAGING).filter((k) => !k.startsWith("pkg_jamun")),
+]);

@@ -262,6 +262,7 @@ export const bakeMenuSync = defineOp({
     const key = (p: string, v: string | null) => `${p}|${v ?? ""}`.toLowerCase().replace(/\s+/g, " ").trim();
     let added = 0, priced = 0;
     for (const [k, item] of PRICE_LIST.entries()) {
+      if (item.retired) continue;
       const have = menu.find((m) => key(m.product, m.variant) === key(item.product, item.variant));
       if (!have) {
         await ctx.tx.insert(bakeMenuItems).values({ ownerId: ctx.ownerId, product: item.product, variant: item.variant, matchWords: item.matchWords, priceMinor: toMinor(String(item.price), i.currency), sort: k });

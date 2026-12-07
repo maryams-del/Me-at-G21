@@ -9,7 +9,7 @@ export type ParsedLine = { itemId: string | null; label: string; qty: number; un
 export type ParsedOrder = { lines: ParsedLine[]; customer: string | null; statedTotalMinor: number | null; unmatched: string[] };
 
 /** Starter menu: the owner's price list (see bakem-costs). Match words: groups split by ",", alternatives by "/". */
-export const STARTER_MENU: { product: string; variant: string; matchWords: string; price: number }[] = PRICE_LIST;
+export const STARTER_MENU: { product: string; variant: string; matchWords: string; price: number }[] = PRICE_LIST.filter((x) => !x.retired);
 
 export const itemLabel = (i: Pick<MenuItem, "product" | "variant">) => (i.variant ? `${i.product} · ${i.variant}` : i.product);
 

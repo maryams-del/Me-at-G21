@@ -1,3 +1,4 @@
+import { PRICE_LIST } from "@/lib/bakem-costs";
 import { describe, it, expect } from "vitest";
 import { summarize, investedForPayout, nextDecember } from "@/lib/shares";
 import { parseOrder, STARTER_MENU } from "@/lib/bakem";
@@ -33,7 +34,7 @@ describe("shares", () => {
 });
 
 describe("bake^m order reader", () => {
-  const menu = STARTER_MENU.map((m, i) => ({ id: String(i), ...m, priceMinor: 1000 }));
+  const menu = PRICE_LIST.map((m, i) => ({ id: String(i), ...m, priceMinor: 1000 }));
   const labels = (msg: string) => parseOrder(msg, menu).lines.map((l) => `${l.qty} ${l.label}`);
   it("reads a list order with name and total", () => {
     const r = parseOrder("Name: Sara\n- 2x Honeycomb bread – Cream cheese, Round (20 pcs)\n- Gulab jamun 40 pieces x1\n- Garlic bread without cheese\nTotal: 245 SAR", menu);
@@ -76,7 +77,7 @@ describe("bake^m costs (match the Cost per batch sheet)", async () => {
     expect(itemCost("Garlic bread", "Without cheese", q)!.cost).toBeGreaterThan(itemCost("Garlic bread", "Without cheese", p)!.cost);
   });
   it("order reader: 'small round' beats 'round'", () => {
-    const menu = STARTER_MENU.map((m, i) => ({ id: String(i), ...m, priceMinor: 100 }));
+    const menu = PRICE_LIST.map((m, i) => ({ id: String(i), ...m, priceMinor: 100 }));
     expect(parseOrder("1 classic small round honeycomb", menu).lines[0].label).toBe("Honeycomb bread · Classic · Small round (8 pcs)");
     expect(parseOrder("2 honeycomb half plain & cream cheese mini", menu).lines[0].label).toBe("Honeycomb bread · Half plain & cream cheese · Mini loaf (10 pcs)");
   });
@@ -93,8 +94,17 @@ describe("chicken bread", async () => {
     expect(itemCost("Chicken bread", "Standard loaf, extra chicken", p)!.cost - loaf).toBeCloseTo(1.6975, 3);
   });
   it("reads the site's order line, including extra chicken", () => {
-    const menu = STARTER_MENU.map((m, i) => ({ id: String(i), ...m, priceMinor: m.price * 100 }));
+    const menu = PRICE_LIST.map((m, i) => ({ id: String(i), ...m, priceMinor: m.price * 100 }));
     expect(parseOrder("1 × Chicken bread – Standard loaf, Extra chicken – SAR 27", menu).lines.map((l) => l.label)).toEqual(["Chicken bread · Standard loaf, extra chicken"]);
     expect(parseOrder("2 chicken bread", menu).lines[0]).toMatchObject({ qty: 2, label: "Chicken bread · Standard loaf" });
+  });
+});
+
+describe("gulab jamun is off the menu", async () => {
+  const { STARTER_MENU: starter } = await import("@/lib/bakem");
+  const { ACTIVE_RECIPES } = await import("@/lib/bakem-costs");
+  it("not in the starter menu, Costs or Recipes", () => {
+    expect(starter.some((m) => /jamun/i.test(m.product))).toBe(false);
+    expect(ACTIVE_RECIPES.some((r) => r.key === "jamun")).toBe(false);
   });
 });
