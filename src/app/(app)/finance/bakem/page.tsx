@@ -10,7 +10,7 @@ import { fmtDate } from "@/lib/format";
 import { itemLabel } from "@/lib/bakem";
 import { OrderForm, PurchaseForm, PriceList, BakemTabs, CurrencyPicker } from "./BakemForms";
 import { RecipeCards, CostPricesForm } from "./BakemCosts";
-import { resolvePrices, itemCost, recipeCost, RECIPES, INGREDIENTS, PRICE_LIST, NUTELLA_PER_PIECE_G } from "@/lib/bakem-costs";
+import { resolvePrices, itemCost, recipeCost, RECIPES, INGREDIENTS, PRICE_LIST, NUTELLA_PER_PIECE_G, EXTRA_CHICKEN_G } from "@/lib/bakem-costs";
 
 const SUPPLIES = ["Flour", "Yeast", "Milk", "Butter", "Eggs", "Sugar", "Honey", "Cream cheese", "Nutella", "Nido milk powder", "Ghee", "Cardamom", "Garlic", "Mozzarella", "Boxes", "Baking paper"];
 
@@ -155,10 +155,11 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
                     <div className="flex justify-between items-start gap-3">
                       <div className="min-w-0"><p className="font-semibold">{r.name}</p><p className="t-meta">Makes {r.makes}</p></div>
                       <div className="text-right shrink-0"><p className="t-num text-[1.5rem]">{money(rc.base)}</p>
-                        {r.pieces > 1 && <p className="t-meta">{money(rc.base / r.pieces)} a piece</p>}</div>
+                        {r.pieces > 1 && <p className="t-meta">{money(rc.base / r.pieces)} a {r.key === "chicken" ? "loaf" : "piece"}</p>}</div>
                     </div>
                     {r.key === "honeycomb" && <p className="t-small mt-2">+ {money(rc.creamCheese)} for cream cheese filling (8 triangles) · + {money(rc.nutella)} for Nutella ({NUTELLA_PER_PIECE_G} g a ball, {money(nutPiece)} each)</p>}
                     {r.key === "garlic" && <p className="t-small mt-2">+ {money(rc.cheesy)} for the cheesy version (mozzarella + parmesan)</p>}
+                    {r.key === "chicken" && <p className="t-small mt-2">Extra chicken adds about {money((costPrices.chicken / INGREDIENTS.chicken.size) * EXTRA_CHICKEN_G + 0.25)} a loaf ({EXTRA_CHICKEN_G} g raw chicken + a little sauce)</p>}
                     <details className="mt-3 bk-details">
                       <summary className="t-small">What it&apos;s made of</summary>
                       <ul className="list mt-2">

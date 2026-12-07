@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, toast } from "@/components/api";
 import { Dropdown } from "@/components/GlyphSelect";
@@ -281,6 +281,8 @@ export function PriceList({ menu, currency }: { menu: (MenuItem & { active: bool
 
 export function BakemTabs({ tabs, start }: { tabs: { key: string; label: string; count?: number; body: React.ReactNode }[]; start?: string }) {
   const [tab, setTab] = useState(start && tabs.some((t) => t.key === start) ? start : tabs[0].key);
+  // On a phone the tab row scrolls: keep the chosen tab in view.
+  useEffect(() => { document.getElementById(`bt-${tab}`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tab]);
   return (
     <div className="grid gap-5">
       <div className="seg-tabs bk-tabs" role="tablist" aria-label="bake^m">
