@@ -832,3 +832,8 @@ body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; hei
 .bk-tz { display: grid; gap: .2rem; padding: .75rem .9rem; border-radius: 16px; background: color-mix(in srgb, var(--mustard) 14%, transparent); }
 .bk-mult button { padding: 0 .8rem; min-width: 2.6rem; }
 .bk-recipe-2 .bk-recipe-row { grid-template-columns: minmax(0, 1fr) auto; }
+.bk-recipe-card > summary { list-style: none; cursor: pointer; }
+.bk-recipe-card > summary::-webkit-details-marker { display: none; }
+.bk-recipe-sum { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.bk-chev { flex: none; font-size: 1.3rem; line-height: 1; color: var(--ink-3); transition: transform .2s; }
+.bk-recipe-card[open] .bk-chev { transform: rotate(180deg); }

@@ -44,9 +44,9 @@ export function RecipeCards() {
         </section>
       )}
       {ACTIVE_RECIPES.map((r) => (
-        <section key={r.key} className="panel p-4 sm:p-5">
-          <h3 className="t-h2">{r.name}</h3>
-          <p className="t-small text-ink-2">Makes {r.makes}{mult !== 1 ? ` · ${mult === 0.5 ? "half" : `${mult}×`} recipe shown in grams` : ""}</p>
+        <details key={r.key} className="panel p-4 sm:p-5 bk-recipe-card">
+          <summary className="bk-recipe-sum"><span className="min-w-0"><span className="t-h2 block">{r.name}</span>
+            <span className="t-small text-ink-2 block">Makes {r.makes}{mult !== 1 ? ` · ${mult === 0.5 ? "half" : `${mult}×`} recipe shown in grams` : ""}</span></span><span className="bk-chev" aria-hidden>⌄</span></summary>
           {tz && r.tangzhong && (
             <div className="bk-tz mt-4">
               <p className="t-small font-semibold">Tangzhong paste</p>
@@ -89,7 +89,7 @@ export function RecipeCards() {
             </details>
           )}
           {r.notes?.map((n) => <p key={n} className="t-meta mt-3">{n}</p>)}
-        </section>
+        </details>
       ))}
       <p className="t-meta">Grams for liquids and eggs are close estimates (1 cup = 240 ml, a large egg ≈ 50 g, milk ≈ 1.03 g/ml, oil ≈ 0.92 g/ml).</p>
     </div>
