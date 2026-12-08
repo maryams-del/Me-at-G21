@@ -43,6 +43,9 @@ export const INGREDIENTS = {
   soySauce: { name: "Soy sauce", pack: "Soy sauce, 250 ml (estimate)", price: 7, size: 250, unit: "ml" },
   ketchup: { name: "Tomato ketchup", pack: "Ketchup, 500 g (estimate)", price: 8, size: 500, unit: "g" },
   cheddar: { name: "Cheddar", pack: "Grated cheddar, 200 g (estimate)", price: 15, size: 200, unit: "g" },
+  selfRaising: { name: "Self-raising flour", pack: "Riyadh Food Self Raising Flour, 1 kg (Carrefour)", price: 6, size: 1000, unit: "g" },
+  walnuts: { name: "Walnuts", pack: "Walnuts, 500 g (Carrefour)", price: 25.95, size: 500, unit: "g" },
+  vanilla: { name: "Vanilla", pack: "Foster Clark's vanilla essence, 28 ml", price: 5.5, size: 28, unit: "ml" },
 } satisfies Record<string, Ingredient>;
 export type IngredientKey = keyof typeof INGREDIENTS;
 
@@ -56,6 +59,8 @@ export const PACKAGING = {
   pkg_jamun_40: { name: "Gulab jamun · 40", price: 3 },
   pkg_garlic: { name: "Garlic bread", price: 2 },
   pkg_chicken: { name: "Chicken bread (loaf box)", price: 2 },
+  pkg_cake_loaf: { name: "Walnut cake · loaf box", price: 2 },
+  pkg_cake_bundt: { name: "Walnut cake · bundt box", price: 4 },
 } as const;
 export type PackagingKey = keyof typeof PACKAGING;
 export const COST_KEYS = [...Object.keys(INGREDIENTS), ...Object.keys(PACKAGING)] as string[];
@@ -83,12 +88,14 @@ export type RecipeLine = {
   note?: string;
 };
 export type Tangzhong = { flourG: number; milkMl: number; restFlourG: number; restMilkMl: number };
-export type Recipe = { /** Show a one-loaf table: every amount divided by this. */ oneLoaf?: number; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
+export type Recipe = { /** Show a one-loaf table: every amount divided by this. */ oneLoaf?: number; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken" | "walnut"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
 
 export const NUTELLA_PER_PIECE_G = 15;
 /** Extra chicken option: about 80 g more mince per loaf (half as much again), plus a little more sauce and spice. */
 export const EXTRA_CHICKEN_G = 80;
 export const EXTRA_SAUCE = 0.6;
+/** A walnut cake loaf takes 500 g of the ~925 g batch. */
+export const WALNUT_LOAF_SHARE = 500 / 925;
 
 export const RECIPES: Recipe[] = [
   {
@@ -207,6 +214,25 @@ export const RECIPES: Recipe[] = [
       "Keep refrigerated (no more than 2 hours out, 1 hour if hot). Best within 2 days.",
     ],
   },
+  {
+    key: "walnut", name: "Walnut cake", makes: "1 bundt cake, or 1 loaf (500 g of batter) + about 8 cupcakes", pieces: 1, utilities: 0.6,
+    sections: [
+      { lines: [
+        { ing: "butter", original: "200 g", used: 200, grams: "200 g", gramsN: 200 },
+        { ing: "selfRaising", original: "200 g", used: 200, grams: "200 g", gramsN: 200 },
+        { ing: "sugar", original: "200 g", used: 200, grams: "200 g", gramsN: 200 },
+        { ing: "eggs", original: "4", used: 4, grams: "≈ 200 g (4 eggs)", gramsN: 200 },
+        { ing: "vanilla", original: "vanilla extract (about 1 tsp)", used: 5, grams: "≈ 5 g (1 tsp)", gramsN: 5 },
+        { ing: "walnuts", original: "100 g", used: 100, grams: "100 g", gramsN: 100 },
+      ] },
+    ],
+    notes: [
+      "The whole batch is about 925 g of batter. A loaf takes 500 g (about 54%) and bakes to about 490 g; the rest makes about 8 cupcakes.",
+      "Bake at 170–175 °C (about 160 °C with a fan): loaf 40–50 minutes, bundt 45–55 minutes. Check with a skewer from 40 minutes; cover loosely with foil if the top browns too fast.",
+      "Cool 10 minutes in the tin, then on a rack before boxing. Keeps 3–4 days airtight at room temperature, or a week in the fridge.",
+      "Real butter tastes best here. Baker's Choice blended fat works but the cake tastes flatter.",
+    ],
+  },
 ];
 
 export const lineCost = (l: RecipeLine, p: CostPrices) => (l.ing ? (p[l.ing] / INGREDIENTS[l.ing].size) * l.used : 0);
@@ -247,6 +273,9 @@ export const PRICE_LIST: PriceListItem[] = [
   { product: "Garlic bread", variant: "With cheese", price: 49, matchWords: "garlic/garlic bread/pull apart, with cheese/cheesy/cheese" },
   { product: "Garlic bread", variant: "Without cheese", price: 35, matchWords: "garlic/garlic bread/pull apart, without cheese/no cheese/plain/classic" },
   // "chicken bread" only (not bare "chicken"), so "…, Extra chicken" stays on the same line.
+  // Plain "walnut cake" reads as the loaf; "bundt" / "ring" picks the bundt.
+  { product: "Walnut cake", variant: "Loaf", price: 35, matchWords: "walnut cake/walnut loaf/walnut" },
+  { product: "Walnut cake", variant: "Bundt cake", price: 70, matchWords: "walnut cake/walnut loaf/walnut, bundt/ring/whole cake/big cake" },
   { product: "Chicken bread", variant: "Standard loaf", price: 22, matchWords: "chicken bread/chicken loaf" },
   { product: "Chicken bread", variant: "Standard loaf, extra chicken", price: 27, matchWords: "chicken bread/chicken loaf, extra chicken/double chicken/more chicken" },
 ];
@@ -291,6 +320,11 @@ export function itemCost(product: string, variant: string | null, p: CostPrices)
     const per = r.base / RECIPES[1].pieces;
     const pkgKey = n <= 10 ? "pkg_jamun_10" : n <= 20 ? "pkg_jamun_20" : "pkg_jamun_40";
     return { cost: n * per + p[pkgKey], detail: `${n} × ${per.toFixed(2)} + ${p[pkgKey].toFixed(2)} packaging` };
+  }
+  if (/walnut/.test(prod)) {
+    const base = recipeCost(RECIPES.find((x) => x.key === "walnut")!, p).base;
+    if (/bundt|ring|whole/i.test(v)) return { cost: base + p.pkg_cake_bundt, detail: `whole batch + ${p.pkg_cake_bundt.toFixed(2)} box` };
+    return { cost: base * WALNUT_LOAF_SHARE + p.pkg_cake_loaf, detail: `54% of the batch (500 g batter) + ${p.pkg_cake_loaf.toFixed(2)} box` };
   }
   if (/chicken/.test(prod)) {
     const r = recipeCost(RECIPES.find((x) => x.key === "chicken")!, p);

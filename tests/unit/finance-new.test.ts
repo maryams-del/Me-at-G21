@@ -108,3 +108,18 @@ describe("gulab jamun is off the menu", async () => {
     expect(ACTIVE_RECIPES.some((r) => r.key === "jamun")).toBe(false);
   });
 });
+
+describe("walnut cake", async () => {
+  const { resolvePrices, itemCost } = await import("@/lib/bakem-costs");
+  const p = resolvePrices(null);
+  it("bundt = whole batch + box; loaf = 500 g of the ~925 g batch + box", () => {
+    const bundt = itemCost("Walnut cake", "Bundt cake", p)!.cost, loaf = itemCost("Walnut cake", "Loaf", p)!.cost;
+    expect(bundt).toBeCloseTo(28.9 + 4, 1);
+    expect(loaf).toBeCloseTo(((bundt - 4) * 500) / 925 + 2, 5);
+  });
+  it("reads walnut cake orders (plain = loaf)", () => {
+    const menu = PRICE_LIST.map((m, i) => ({ id: String(i), ...m, priceMinor: m.price * 100 }));
+    expect(parseOrder("1 × Walnut cake – Bundt cake – SAR 70", menu).lines[0].label).toBe("Walnut cake · Bundt cake");
+    expect(parseOrder("2 walnut cake", menu).lines[0]).toMatchObject({ qty: 2, label: "Walnut cake · Loaf" });
+  });
+});
