@@ -82,7 +82,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
             {s.orders.map((ord) => (
               <li key={ord.id} className="py-3">
                 <ItemRow name="this order"
-                  head={<><p className="font-semibold">{ord.customer || "Order"} <span className="t-meta font-normal">· {fmtDate(ord.onDate)}{ord.pickup ? " · pickup" : ord.deliveredAt ? " · delivered" : ""}{ord.payment === "paid" ? " · paid" : ""}</span></p>
+                  head={<><p className="font-semibold">{ord.customer || "Order"} <span className="t-meta font-normal">· {fmtDate(ord.onDate)}{ord.pickup ? " · pickup" : ord.deliveredAt ? " · delivered" : " · delivery"}{ord.payment === "paid" ? " · paid" : ""}</span></p>
                     <p className="t-small text-ink-2">{ord.lines.map((l) => `${l.qty} × ${shortLabel(l.label)}`).join(", ")}</p></>}
                   aside={<span className="t-num">{formatMoney(ord.amountMinor, ord.currency)}</span>}
                   edit={<OrderForm menu={menu} currency={ord.currency} today={today} initial={{ ...ord, house: decDelivery(ord.houseEnc), location: decDelivery(ord.locationEnc),

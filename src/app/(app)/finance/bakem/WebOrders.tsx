@@ -92,7 +92,7 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
           <div key={o.id} className={`panel p-4 bk-web${pending ? " bk-web-wait" : ""}`}>
             <div className="flex justify-between gap-3 items-start">
               <div className="min-w-0">
-                <p className="font-semibold">{o.customer} <span className="t-meta font-normal">· {o.pickup ? "pickup" : "delivery"} · {ago(o.createdAt)}</span></p>
+                <p className="font-semibold">{o.customer} <span className={o.pickup ? "chip chip-mustard ml-1" : "chip chip-pine ml-1"}>{o.pickup ? "Pickup" : "Delivery"}</span> <span className="t-meta font-normal">· {ago(o.createdAt)}</span></p>
                 <p className="t-small text-ink-2">{o.lines.map((l) => `${l.qty} × ${l.label}`).join(", ")}</p>
               </div>
               <span className="t-num shrink-0">{formatMoney(o.totalMinor, o.currency)}{o.priceTbc && <span className="t-meta block text-right">+ TBC</span>}</span>
