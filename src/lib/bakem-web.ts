@@ -121,15 +121,8 @@ export function suggestOrder(p: { sender: string | null; amountMinor: number | n
 
 export function mapsLink(lat: number, lng: number) { return `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`; }
 
-export function driverMessage(o: { customer: string; house: string | null; location: string | null; due: string | null; lines: { label: string; qty: number }[]; totalMinor: number; currency: string; payment: string; priceTbc?: boolean }): string {
+export function driverMessage(o: { customer: string; house: string | null; location: string | null; totalMinor: number; currency: string; payment: string; priceTbc?: boolean }): string {
   const pay = o.payment === "paid" ? "✅ PAID – nothing to collect"
     : `💵 NEEDS TO PAY – collect ${formatMoney(o.totalMinor, o.currency)}${o.priceTbc ? " (+ items still to be priced)" : ""}`;
-  return [
-    `🚗 bakeᵐ delivery – ${o.customer}`,
-    `House no.: ${o.house || "—"}`,
-    `Location: ${o.location || "ask the customer"}`,
-    o.due ? `Deliver by: ${o.due}` : null,
-    `Items: ${o.lines.map((l) => `${l.qty} × ${l.label}`).join(", ")}`,
-    pay,
-  ].filter(Boolean).join("\n");
+  return [`🚗 bakeᵐ delivery – ${o.customer}`, `House no.: ${o.house || "—"}`, `Location: ${o.location || "ask the customer"}`, pay].join("\n");
 }

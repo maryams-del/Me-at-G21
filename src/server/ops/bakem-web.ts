@@ -36,7 +36,7 @@ export const bakeWebApprove = defineOp({
     }
     const amountMinor = i.amount ? toMinor(i.amount, w.currency) : w.totalMinor;
     const [tz] = await ctx.tx.select({ tz: users.timezone }).from(users).where(eq(users.id, ctx.ownerId));
-    const notes = [w.due ? `Deliver by ${w.due}` : null, w.notes, w.payment === "paid" ? "Paid by STC Pay" : w.payment === "cod" ? "Pays on delivery" : null].filter(Boolean).join(" · ") || null;
+    const notes = [w.payment === "paid" ? "Paid by STC Pay" : w.payment === "cod" ? "Pays on delivery" : null].filter(Boolean).join(" · ") || null;
     const [o] = await ctx.tx.insert(bakeOrders).values({ ownerId: ctx.ownerId, onDate: todayLocal(tz?.tz ?? ctx.tz), customer: w.customer, lines, amountMinor, currency: w.currency, rawMessage: "From the website", notes }).returning({ id: bakeOrders.id });
     await ctx.tx.update(bakeWebOrders).set({ status: "approved", orderId: o.id, totalMinor: amountMinor, priceTbc: false, updatedAt: ctx.now }).where(eq(bakeWebOrders.id, w.id));
     const msg = `Approved — ${formatMoney(amountMinor, w.currency)} from ${w.customer} added to revenue${added ? ` · ${added} new menu item${added === 1 ? "" : "s"}` : ""}`;

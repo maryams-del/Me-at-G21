@@ -72,14 +72,12 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
               <div className="min-w-0">
                 <p className="font-semibold">{o.customer} <span className="t-meta font-normal">· website · {ago(o.createdAt)}</span></p>
                 <p className="t-small text-ink-2">{o.lines.map((l) => `${l.qty} × ${l.label}`).join(", ")}</p>
-                <p className="t-meta mt-1">{[o.due && `Deliver by ${o.due}`, o.house && `House ${o.house}`, o.notes].filter(Boolean).join(" · ")}</p>
               </div>
               <span className="t-num shrink-0">{formatMoney(o.totalMinor, o.currency)}{o.priceTbc && <span className="t-meta block text-right">+ TBC</span>}</span>
             </div>
             <div className="flex flex-wrap gap-2 mt-3 items-center">
               <span className={pending ? "chip chip-rust" : "chip chip-fill"}>{pending ? "Waiting for you" : "Approved · in revenue"}</span>
               <span className={payCls}>{payTxt}</span>
-              {o.location && <a className="chip" href={o.location} target="_blank" rel="noopener">Map</a>}
             </div>
             <div className="flex flex-wrap gap-2 mt-3 items-center">
               {pending && o.priceTbc && (

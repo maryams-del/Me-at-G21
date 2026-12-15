@@ -20,6 +20,7 @@ describe("bake^m website orders", () => {
     expect(parseStcSms("Incoming transfer\nAmount: 1,250.5 SAR\nFrom: Sara Al-Qahtani\nBalance: 300 SAR")).toEqual({ amountMinor: 125050, sender: "Sara Al-Qahtani" });
     const ar = parseStcSms("حوالة واردة\nالمبلغ: ٤٥٫٠٠ ر.س\nمن: نورة محمد\n0551234567");
     expect(ar).toEqual({ amountMinor: 4500, sender: "نورة محمد" });
+    expect(parseStcSms("Incoming Internal transfer\nAmount:41SR\nFrom:S RIZVI\nAcc:765\nAt:14/12/26 21:45")).toEqual({ amountMinor: 4100, sender: "S RIZVI" });
     expect(parseStcSms("Received 32 SR from 0551234567").sender).toBeNull();
   });
 
@@ -34,13 +35,15 @@ describe("bake^m website orders", () => {
     expect(suggestOrder({ sender: "Omar", amountMinor: 3200, at }, orders)).toEqual({ orderId: "b", by: "amount" });
     expect(suggestOrder({ sender: "Omar", amountMinor: 1, at }, orders)).toBeNull();
     expect(nameScore("نورة محمد", "نوره")).toBe(1);
+    expect(suggestOrder({ sender: "S RIZVI", amountMinor: 4100, at }, [...orders, { id: "r", customer: "Sana Rizvi", totalMinor: 4100, payment: "unpaid", createdAt: t }])).toEqual({ orderId: "r", by: "name" });
   });
 
   it("writes the driver message", () => {
-    const m = driverMessage({ customer: "Sara", house: "12B", location: "https://maps.google.com/?q=1,2", due: "Today at 5 pm", lines: [{ label: "Garlic bread", qty: 2 }], totalMinor: 9800, currency: "SAR", payment: "cod" });
+    const m = driverMessage({ customer: "Sara", house: "12B", location: "https://maps.google.com/?q=1,2", totalMinor: 9800, currency: "SAR", payment: "cod" });
     expect(m).toContain("House no.: 12B");
     expect(m).toContain("https://maps.google.com/?q=1,2");
     expect(m).toMatch(/NEEDS TO PAY/);
-    expect(driverMessage({ customer: "S", house: null, location: null, due: null, lines: [], totalMinor: 1, currency: "SAR", payment: "paid" })).toMatch(/PAID/);
+    expect(m).not.toMatch(/Garlic/);
+    expect(driverMessage({ customer: "S", house: null, location: null, totalMinor: 1, currency: "SAR", payment: "paid" })).toMatch(/PAID/);
   });
 });
