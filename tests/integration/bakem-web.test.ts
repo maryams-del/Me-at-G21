@@ -4,7 +4,8 @@ import { runOp } from "@/server/ops";
 import { bakemState } from "@/server/queries";
 import { createWebOrder, webOrdersState, ingestSms, popular, smsKey, smsKeyOk } from "@/server/bakem-web";
 import { getDb } from "@/db";
-import { bakeMenuItems } from "@/db/schema";
+import { bakeMenuItems, bakeWebOrders } from "@/db/schema";
+import { eq } from "drizzle-orm";
 
 describe("bake^m website orders", () => {
   beforeEach(resetDb);
@@ -26,7 +27,7 @@ describe("bake^m website orders", () => {
     const pay = await ingestSms(o.id, "You have received SAR 114.00 from SARA K");
     expect(pay.guess).toEqual({ orderId: w.id, by: "name" });
     st = await webOrdersState(o.id);
-    expect(st.payments[0].guess?.customer).toBe("Sara");
+    expect(st.payments[0].candidates[0]).toMatchObject({ customer: "Sara", reasons: ["name", "amount"] });
     await ok("bakem.web.payment", { id: w.id, payment: "paid", paymentId: pay.payment.id });
     expect((await webOrdersState(o.id)).payments).toHaveLength(0);
 
@@ -47,6 +48,18 @@ describe("bake^m website orders", () => {
     await ok("bakem.order.delete", { id: appr.id });
     st = await webOrdersState(o.id);
     expect(st.orders.map((x) => x.id)).not.toContain(w2.id);
+    // Huda's husband pays from his account; once confirmed, his next payment points at Huda's order at that address
+    const h1 = await createWebOrder({ name: "Huda", geo: [21.40, 39.10], cart: [{ id: "garlic", name: "Garlic bread", qty: 1, unit: 49, sel: { cheese: "cheese" } }] }, "9.9.9.9");
+    const p1 = await ingestSms(o.id, "Incoming Internal transfer\nAmount:49SR\nFrom:K MALIK\nAcc:1");
+    expect(p1.candidates.find((c) => c.orderId === h1.id)?.reasons).toEqual(["amount"]);
+    await ok("bakem.web.payment", { id: h1.id, payment: "paid", paymentId: p1.payment.id });
+    const h2 = await createWebOrder({ name: "Huda", geo: [21.4001, 39.1001], cart: [{ id: "garlic", name: "Garlic bread", qty: 2, unit: 35, sel: {} }] }, "9.9.9.9");
+    const elsewhere = await createWebOrder({ name: "Huda", geo: [24.7, 46.7], cart: [{ id: "garlic", name: "Garlic bread", qty: 2, unit: 35, sel: {} }] }, "9.9.9.9");
+    const p2 = await ingestSms(o.id, "Incoming Internal transfer\nAmount:70SR\nFrom:K MALIK\nAcc:1");
+    expect(p2.candidates[0]).toEqual({ orderId: h2.id, reasons: ["payer", "amount"] });
+    expect(p2.candidates.find((c) => c.orderId === elsewhere.id)?.reasons).toEqual(["amount"]);
+    await ok("bakem.payment.ignore", { id: p2.payment.id });
+    for (const x of [h1, h2, elsewhere]) await getDb().delete(bakeWebOrders).where(eq(bakeWebOrders.id, x.id));
     await ok("bakem.web.hide", { id: w.id });
     expect((await webOrdersState(o.id)).orders.map((x) => x.id)).toEqual([w3.id]);
   });

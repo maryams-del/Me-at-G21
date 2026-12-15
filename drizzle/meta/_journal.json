@@ -106,6 +106,13 @@
       "when": 1797379200000,
       "tag": "0014_bakem_web_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797379300000,
+      "tag": "0015_bakem_payers",
+      "breakpoints": true
     }
   ]
 }

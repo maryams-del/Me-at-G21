@@ -24,8 +24,8 @@ export async function POST(req: Request) {
   if (!o || !smsKeyOk(o, key)) return NextResponse.json({ error: "Wrong key" }, { status: 401 });
   text = text.trim().slice(0, 2000);
   if (!text) return NextResponse.json({ error: "No message text" }, { status: 400 });
-  const { payment, guess } = await ingestSms(o.id, text);
+  const { payment, guess, candidates } = await ingestSms(o.id, text);
   const amt = payment.amountMinor !== null ? formatMoney(payment.amountMinor, payment.currency) : "Money";
-  await sendPushToOwner(o.id, { title: `${amt} received`, body: `${payment.sender ?? "STC Pay"}${guess ? " — tap to confirm the order" : " — no matching order yet"}`, url: "/finance/bakem", tag: "bakem-pay" }, `bakem-pay:${payment.id}`).catch(() => null);
+  await sendPushToOwner(o.id, { title: `${amt} received`, body: `${payment.sender ?? "STC Pay"}${candidates.length > 1 ? ` — ${candidates.length} orders match, tap to choose` : guess ? " — tap to confirm the order" : " — no matching order yet"}`, url: "/finance/bakem", tag: "bakem-pay" }, `bakem-pay:${payment.id}`).catch(() => null);
   return NextResponse.json({ ok: true, amount: payment.amountMinor, sender: payment.sender, matched: !!guess });
 }

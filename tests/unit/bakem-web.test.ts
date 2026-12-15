@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { siteItemToMenu, parseStcSms, suggestOrder, nameScore, driverMessage } from "@/lib/bakem-web";
+import { siteItemToMenu, parseStcSms, suggestOrder, nameScore, driverMessage, matchCandidates, acceptMessage, declineMessage } from "@/lib/bakem-web";
 import { PRICE_LIST } from "@/lib/bakem-costs";
 
 describe("bake^m website orders", () => {
@@ -36,6 +36,27 @@ describe("bake^m website orders", () => {
     expect(suggestOrder({ sender: "Omar", amountMinor: 1, at }, orders)).toBeNull();
     expect(nameScore("نورة محمد", "نوره")).toBe(1);
     expect(suggestOrder({ sender: "S RIZVI", amountMinor: 4100, at }, [...orders, { id: "r", customer: "Sana Rizvi", totalMinor: 4100, payment: "unpaid", createdAt: t }])).toEqual({ orderId: "r", by: "name" });
+  });
+
+  it("lists every matching order with what matches", () => {
+    const t = new Date("2026-12-16T09:00:00Z"), at = new Date("2026-12-16T10:00:00Z");
+    const orders = [
+      { id: "a", customer: "Sana Rizvi", totalMinor: 4100, payment: "unpaid", createdAt: t },
+      { id: "b", customer: "Mona", totalMinor: 4100, payment: "unpaid", createdAt: t },
+      { id: "c", customer: "Sana R", totalMinor: 9000, payment: "unpaid", createdAt: t },
+    ];
+    expect(matchCandidates({ sender: "S RIZVI", amountMinor: 4100, at }, orders)).toEqual([
+      { orderId: "a", reasons: ["name", "amount"] }, { orderId: "b", reasons: ["amount"] },
+    ]);
+  });
+
+  it("writes the customer messages", () => {
+    const o = { customer: "Sara Khan", lines: [{ label: "Garlic bread · With cheese", qty: 1 }], totalMinor: 4900, currency: "SAR", payment: "unpaid" };
+    expect(acceptMessage(o)).toMatch(/^Hi Sara! .*confirmed/);
+    expect(acceptMessage(o)).toContain("STC Pay to 0506969025");
+    expect(acceptMessage({ ...o, payment: "paid" })).toContain("received your payment");
+    expect(declineMessage({ ...o, payment: "paid" })).toMatch(/refund/);
+    expect(declineMessage(o)).not.toMatch(/refund/);
   });
 
   it("writes the driver message", () => {

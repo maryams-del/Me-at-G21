@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { api, toast } from "@/components/api";
 import { askConfirmFor } from "@/components/ConfirmDialog";
 import { formatMoney } from "@/lib/money";
-import { driverMessage } from "@/lib/bakem-web";
+import { driverMessage, acceptMessage, declineMessage, type MatchReason } from "@/lib/bakem-web";
 import type { WebOrderView, PaymentView } from "@/server/bakem-web";
 
 function useOp() {
@@ -24,18 +24,28 @@ const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 };
-const PAY_LABEL: Record<string, [string, string]> = { paid: ["Paid", "chip chip-pine"], cod: ["Pays on delivery", "chip chip-mustard"], unpaid: ["Not paid yet", "chip"] };
+
+const REASON: Record<MatchReason, string> = { payer: "Matches previously paid account", name: "Name matches", amount: "Amount matches" };
+const openWhatsApp = (text: string) => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 
 export function WebOrders({ orders, payments }: { orders: WebOrderView[]; payments: PaymentView[] }) {
   const { busy, run } = useOp();
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [pick, setPick] = useState<Record<string, string>>({});
+  const [declining, setDeclining] = useState<string | null>(null);
   const open = orders.filter((o) => o.payment !== "paid");
   if (!orders.length && !payments.length) return null;
 
-  const toDriver = (o: WebOrderView) => {
-    const text = driverMessage(o);
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  // WhatsApp opens straight from the tap (phones block it after a wait); the save runs alongside.
+  const approve = (o: WebOrderView) => {
+    const final = o.priceTbc && amounts[o.id] ? Math.round(Number(amounts[o.id]) * 100) : o.totalMinor;
+    openWhatsApp(acceptMessage({ ...o, totalMinor: final }));
+    run(o.id, "bakem.web.approve", { id: o.id, amount: amounts[o.id] || null });
+  };
+  const decline = (o: WebOrderView) => {
+    setDeclining(null);
+    openWhatsApp(declineMessage(o));
+    run(o.id, "bakem.web.reject", { id: o.id });
   };
 
   return (
@@ -43,17 +53,29 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
       {payments.map((p) => (
         <div key={p.id} className="panel p-4 bk-pay">
           <p className="font-semibold">{p.amountMinor !== null ? formatMoney(p.amountMinor, p.currency) : "Money"} received{p.sender ? <> from <span className="whitespace-nowrap">{p.sender}</span></> : ""} <span className="t-meta font-normal">· {ago(p.createdAt)}</span></p>
-          {p.guess ? (
-            <p className="t-small text-ink-2 mt-1">Looks like <b>{p.guess.customer}</b>&apos;s order ({formatMoney(p.guess.totalMinor, p.currency)}) — matched by {p.guess.by === "name" ? "name" : "amount"}.</p>
-          ) : <p className="t-small text-ink-2 mt-1">No order matches yet. Pick one below, or dismiss it.</p>}
           {!p.sender && p.amountMinor === null && p.text && <p className="t-meta mt-1 line-clamp-3">{p.text}</p>}
+          {p.candidates.length > 0 ? (
+            <>
+              <p className="t-small text-ink-2 mt-1">{p.candidates.length === 1 ? "This order matches:" : `${p.candidates.length} orders match — pick the right one:`}</p>
+              <ul className="grid gap-2 mt-2">
+                {p.candidates.map((c) => (
+                  <li key={c.orderId} className="bk-cand">
+                    <div className="min-w-0">
+                      <p className="t-small font-semibold">{c.customer} · {formatMoney(c.totalMinor, p.currency)}</p>
+                      <p className="flex flex-wrap gap-1 mt-1">{c.reasons.map((r) => <span key={r} className={r === "payer" ? "chip chip-pine" : "chip chip-fill"}>{REASON[r]}</span>)}</p>
+                    </div>
+                    <button className="btn btn-sm btn-primary shrink-0" disabled={!!busy} onClick={() => run(p.id, "bakem.web.payment", { id: c.orderId, payment: "paid", paymentId: p.id })}>Mark paid</button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : <p className="t-small text-ink-2 mt-1">No order matches by name or amount. Pick one below, or dismiss it.</p>}
           <div className="flex flex-wrap gap-2 mt-3 items-center">
-            {p.guess && <button className="btn btn-sm btn-primary" disabled={!!busy} onClick={() => run(p.id, "bakem.web.payment", { id: p.guess!.orderId, payment: "paid", paymentId: p.id })}>Mark {p.guess.customer} paid</button>}
             {open.length > 0 && (
               <>
                 <select className="select input-sm max-w-[14rem]" aria-label="Which order is this for?" value={pick[p.id] ?? ""} onChange={(e) => setPick({ ...pick, [p.id]: e.target.value })}>
-                  <option value="">{p.guess ? "A different order…" : "Which order?"}</option>
-                  {open.filter((o) => o.id !== p.guess?.orderId).map((o) => <option key={o.id} value={o.id}>{o.customer} · {formatMoney(o.totalMinor, o.currency)}</option>)}
+                  <option value="">{p.candidates.length ? "A different order…" : "Which order?"}</option>
+                  {open.filter((o) => !p.candidates.some((c) => c.orderId === o.id)).map((o) => <option key={o.id} value={o.id}>{o.customer} · {formatMoney(o.totalMinor, o.currency)}</option>)}
                 </select>
                 {pick[p.id] && <button className="btn btn-sm" disabled={!!busy} onClick={() => run(p.id, "bakem.web.payment", { id: pick[p.id], payment: "paid", paymentId: p.id })}>Mark paid</button>}
               </>
@@ -65,7 +87,7 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
 
       {orders.map((o) => {
         const pending = o.status === "pending";
-        const [payTxt, payCls] = PAY_LABEL[o.payment] ?? PAY_LABEL.unpaid;
+        const paid = o.payment === "paid";
         return (
           <div key={o.id} className={`panel p-4 bk-web${pending ? " bk-web-wait" : ""}`}>
             <div className="flex justify-between gap-3 items-start">
@@ -75,22 +97,33 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
               </div>
               <span className="t-num shrink-0">{formatMoney(o.totalMinor, o.currency)}{o.priceTbc && <span className="t-meta block text-right">+ TBC</span>}</span>
             </div>
-            <div className="flex flex-wrap gap-2 mt-3 items-center">
-              <span className={pending ? "chip chip-rust" : "chip chip-fill"}>{pending ? "Waiting for you" : "Approved · in revenue"}</span>
-              <span className={payCls}>{payTxt}</span>
-            </div>
-            <div className="flex flex-wrap gap-2 mt-3 items-center">
-              {pending && o.priceTbc && (
-                <input className="input input-sm w-28" inputMode="decimal" placeholder="Final total" aria-label="Final total"
-                  value={amounts[o.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [o.id]: e.target.value.replace(/[^\d.]/g, "") })} />
-              )}
-              {pending && <button className="btn btn-sm btn-primary" disabled={!!busy} onClick={() => run(o.id, "bakem.web.approve", { id: o.id, amount: amounts[o.id] || null })}>{busy === o.id ? "Saving…" : "Approve"}</button>}
-              {o.payment !== "paid" && <button className="btn btn-sm" disabled={!!busy} onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: "paid" })}>Mark paid</button>}
-              {o.payment !== "cod" && <button className="btn btn-sm" disabled={!!busy} onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: o.payment === "paid" ? "unpaid" : "cod" }, o.payment === "paid" ? "Mark this order as not paid?" : undefined)}>{o.payment === "paid" ? "Undo paid" : "Needs payment"}</button>}
-              <button className="btn btn-sm" onClick={() => toDriver(o)}>Send to driver</button>
-              {!pending && <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(o.id, "bakem.web.hide", { id: o.id })}>Done</button>}
-              {pending && <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(o.id, "bakem.web.reject", { id: o.id }, `Reject ${o.customer}'s order? It won't count as revenue.`)}>Reject</button>}
-            </div>
+            {pending ? (
+              declining === o.id ? (
+                <div className="flex flex-wrap gap-2 mt-3 items-center">
+                  <span className="t-small">Decline {o.customer}&apos;s order and message them?</span>
+                  <button className="btn btn-sm btn-danger" disabled={!!busy} onClick={() => decline(o)}>Decline</button>
+                  <button className="btn btn-sm btn-ghost" onClick={() => setDeclining(null)}>Cancel</button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2 mt-3 items-center">
+                  {o.priceTbc && (
+                    <input className="input input-sm w-28" inputMode="decimal" placeholder="Final total" aria-label="Final total"
+                      value={amounts[o.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [o.id]: e.target.value.replace(/[^\d.]/g, "") })} />
+                  )}
+                  <button className="btn btn-sm btn-primary" disabled={!!busy} onClick={() => approve(o)}>{busy === o.id ? "Saving…" : "Approve"}</button>
+                  <button className="btn btn-sm" disabled={!!busy} onClick={() => setDeclining(o.id)}>Decline</button>
+                </div>
+              )
+            ) : (
+              <div className="flex flex-wrap gap-2 mt-3 items-center">
+                <span className="chip chip-fill">Approved</span>
+                <button className={`btn btn-sm${paid ? " btn-primary" : ""}`} aria-pressed={paid} disabled={!!busy || paid} onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: "paid" })}>Paid</button>
+                <button className={`btn btn-sm${o.payment === "cod" ? " btn-primary" : ""}`} aria-pressed={o.payment === "cod"} disabled={!!busy || o.payment === "cod"}
+                  onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: "cod" }, paid ? "Change this order to not paid?" : undefined)}>Not paid</button>
+                <button className="btn btn-sm" onClick={() => openWhatsApp(driverMessage(o))}>Send to driver</button>
+                <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(o.id, "bakem.web.hide", { id: o.id })}>Done</button>
+              </div>
+            )}
           </div>
         );
       })}

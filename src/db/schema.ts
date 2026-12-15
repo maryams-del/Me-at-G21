@@ -1002,6 +1002,18 @@ export const bakeWebOrders = pgTable("bake_web_orders", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [index("bake_web_orders_owner_idx").on(t.ownerId, t.status)]);
 
+/** An account that paid for someone else's order (a husband's, say), confirmed by the owner. Used to suggest that order next time. */
+export const bakePayers = pgTable("bake_payers", {
+  id: id(),
+  ownerId: owner(),
+  payer: text("payer").notNull(),
+  customer: text("customer").notNull(),
+  /** Delivery map link of that order, encrypted. */
+  locationEnc: text("location_enc"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index("bake_payers_owner_idx").on(t.ownerId)]);
+
 /** Money received (read from an STC Pay text message forwarded by the owner's iPhone Shortcut). The text is encrypted. */
 export const bakePayments = pgTable("bake_payments", {
   id: id(),

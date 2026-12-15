@@ -7,7 +7,7 @@ export const BACKUP_LABELS: Record<string, string> = {
   people: "family members", recurring_events: "recurring events", homework_tasks: "homework items", capture_drafts: "drafts", reminders: "reminders",
   custom_spaces: "your own spaces", custom_space_items: "items in your spaces",
   investments: "shares", investment_contributions: "money put into shares",
-  bake_menu_items: "bake^m menu items", bake_purchases: "bake^m grocery runs", bake_purchase_files: "bake^m receipts", bake_orders: "bake^m orders", bake_web_orders: "bake^m website orders", bake_payments: "bake^m STC Pay messages",
+  bake_menu_items: "bake^m menu items", bake_purchases: "bake^m grocery runs", bake_purchase_files: "bake^m receipts", bake_orders: "bake^m orders", bake_web_orders: "bake^m website orders", bake_payments: "bake^m STC Pay messages", bake_payers: "bake^m known payers",
 };
 export const backupItems = (counts: Record<string, number>) =>
   Object.entries(BACKUP_LABELS).map(([k, label]) => ({ label, count: counts[k] ?? 0 })).filter((x) => x.count > 0);

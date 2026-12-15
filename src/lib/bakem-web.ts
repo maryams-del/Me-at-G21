@@ -98,23 +98,85 @@ export function nameScore(a: string, b: string): number {
   return hits / Math.min(A.length, B.length);
 }
 
-export type MatchableOrder = { id: string; customer: string; totalMinor: number; payment: string; createdAt: Date };
-export type PaymentGuess = { orderId: string; by: "name" | "amount" };
+export type MatchableOrder = { id: string; customer: string; totalMinor: number; payment: string; createdAt: Date; location?: string | null };
+/** Someone who paid for another person's order before (e.g. a husband's account), remembered when the owner confirmed it. */
+export type PayerLink = { payer: string; customer: string; location: string | null };
+export type MatchReason = "payer" | "name" | "amount";
+export type Candidate = { orderId: string; reasons: MatchReason[] };
+export type PaymentGuess = { orderId: string; by: MatchReason };
 
-/** Which order a payment most likely pays for: a matching name first, otherwise the same amount. Only orders not yet paid. */
-export function suggestOrder(p: { sender: string | null; amountMinor: number | null; at: Date }, orders: MatchableOrder[]): PaymentGuess | null {
+/** Latitude/longitude from a map link like https://maps.google.com/?q=21.5,39.2 */
+export function coordsOf(url: string | null | undefined): [number, number] | null {
+  const m = url?.match(/[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+export function metersBetween(a: [number, number], b: [number, number]) {
+  const R = 6_371_000, rad = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+/** Same delivery place: within 300 m. If either side has no pin, the name alone decides. */
+const samePlace = (a: string | null | undefined, b: string | null | undefined) => {
+  const A = coordsOf(a), B = coordsOf(b);
+  return !A || !B || metersBetween(A, B) <= 300;
+};
+
+const SCORE: Record<MatchReason, number> = { payer: 3, name: 2, amount: 1.5 };
+
+/**
+ * Every open order a payment could be for, with what matches:
+ *  - "payer": this account paid for this customer (same name and delivery place) before;
+ *  - "name": the sender's name matches the customer's;
+ *  - "amount": the amount is exactly the order total.
+ * Best first. Only orders not yet marked paid.
+ */
+export function matchCandidates(p: { sender: string | null; amountMinor: number | null; at: Date }, orders: MatchableOrder[], payers: PayerLink[] = []): Candidate[] {
   const open = orders.filter((o) => o.payment !== "paid" && o.createdAt.getTime() <= p.at.getTime() + 60 * 60_000);
-  const recent = (a: MatchableOrder, b: MatchableOrder) => b.createdAt.getTime() - a.createdAt.getTime();
-  if (p.sender) {
-    const byName = open.map((o) => ({ o, s: nameScore(p.sender!, o.customer) })).filter((x) => x.s >= 0.5)
-      .sort((x, y) => y.s - x.s || Number(y.o.totalMinor === p.amountMinor) - Number(x.o.totalMinor === p.amountMinor) || recent(x.o, y.o));
-    if (byName.length) return { orderId: byName[0].o.id, by: "name" };
+  const links = p.sender ? payers.filter((l) => nameScore(p.sender!, l.payer) >= 0.5) : [];
+  const out: (Candidate & { score: number; t: number })[] = [];
+  for (const o of open) {
+    const reasons: MatchReason[] = [];
+    if (links.some((l) => nameScore(o.customer, l.customer) >= 0.5 && samePlace(o.location, l.location))) reasons.push("payer");
+    if (p.sender && nameScore(p.sender, o.customer) >= 0.5) reasons.push("name");
+    if (p.amountMinor !== null && o.totalMinor === p.amountMinor) reasons.push("amount");
+    if (reasons.length) out.push({ orderId: o.id, reasons, score: reasons.reduce((a, r) => a + SCORE[r], 0), t: o.createdAt.getTime() });
   }
-  if (p.amountMinor !== null) {
-    const byAmount = open.filter((o) => o.totalMinor === p.amountMinor).sort(recent);
-    if (byAmount.length) return { orderId: byAmount[0].id, by: "amount" };
-  }
-  return null;
+  return out.sort((a, b) => b.score - a.score || b.t - a.t).map(({ orderId, reasons }) => ({ orderId, reasons }));
+}
+
+/** The single best guess (used for the phone notification). */
+export function suggestOrder(p: { sender: string | null; amountMinor: number | null; at: Date }, orders: MatchableOrder[], payers: PayerLink[] = []): PaymentGuess | null {
+  const c = matchCandidates(p, orders, payers)[0];
+  return c ? { orderId: c.orderId, by: c.reasons[0] } : null;
+}
+
+/* ───────────── Messages to the customer ───────────── */
+
+export const STC_NUMBER = "0506969025";
+const firstName = (n: string) => n.trim().split(/\s+/)[0] || n;
+
+export function acceptMessage(o: { customer: string; lines: { label: string; qty: number }[]; totalMinor: number; currency: string; payment: string }): string {
+  return [
+    `Hi ${firstName(o.customer)}! 🍯 Your bakeᵐ order is confirmed:`,
+    "",
+    ...o.lines.map((l) => `• ${l.qty} × ${l.label}`),
+    "",
+    `Total: ${formatMoney(o.totalMinor, o.currency)}`,
+    o.payment === "paid" ? "We've received your payment – thank you!" : `You can pay by STC Pay to ${STC_NUMBER}, or let us know if you'd like to pay on delivery.`,
+    "",
+    "Thank you for ordering with us 🤎",
+  ].join("\n");
+}
+
+export function declineMessage(o: { customer: string; totalMinor: number; currency: string; payment: string }): string {
+  return [
+    `Hi ${firstName(o.customer)}, thank you so much for your order 🤎`,
+    "Unfortunately we can't take it this time – we're really sorry.",
+    o.payment === "paid" ? `We'll refund your ${formatMoney(o.totalMinor, o.currency)} right away.` : null,
+    "We'd love to bake for you another time!",
+    "– bakeᵐ",
+  ].filter((x) => x !== null).join("\n");
 }
 
 /* ───────────── Message for the driver's WhatsApp group ───────────── */

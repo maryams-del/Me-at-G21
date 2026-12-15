@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { bakeWebOrders, bakePayments, bakeOrders, bakeMenuItems, users } from "@/db/schema";
+import { bakeWebOrders, bakePayments, bakeOrders, bakeMenuItems, bakePayers, users } from "@/db/schema";
+import { nameScore } from "@/lib/bakem-web";
 import { defineOp, zAmount, zId } from "./registry";
 import { audit, UserError, type Ctx } from "../audit";
 import { toMinor, formatMoney } from "@/lib/money";
@@ -70,6 +71,14 @@ export const bakeWebPayment = defineOp({
       const res = await ctx.tx.update(bakePayments).set({ status: "matched", webOrderId: w.id, updatedAt: ctx.now })
         .where(and(eq(bakePayments.id, i.paymentId), eq(bakePayments.ownerId, ctx.ownerId))).returning({ id: bakePayments.id });
       if (!res.length) throw new UserError("Payment not found");
+      // Paid from an account with another name (a husband's, say): remember it for this customer and place.
+      const [pay] = await ctx.tx.select({ sender: bakePayments.sender }).from(bakePayments).where(eq(bakePayments.id, i.paymentId));
+      if (pay?.sender && nameScore(pay.sender, w.customer) < 0.5) {
+        const known = await ctx.tx.select({ id: bakePayers.id, payer: bakePayers.payer, customer: bakePayers.customer }).from(bakePayers).where(eq(bakePayers.ownerId, ctx.ownerId));
+        const same = known.find((k) => nameScore(k.payer, pay.sender!) >= 0.5 && nameScore(k.customer, w.customer) >= 0.5);
+        if (same) await ctx.tx.update(bakePayers).set({ locationEnc: w.locationEnc ?? undefined, updatedAt: ctx.now }).where(eq(bakePayers.id, same.id));
+        else await ctx.tx.insert(bakePayers).values({ ownerId: ctx.ownerId, payer: pay.sender, customer: w.customer, locationEnc: w.locationEnc });
+      }
     }
     const msg = i.payment === "paid" ? `${w.customer} marked paid` : i.payment === "cod" ? `${w.customer} pays on delivery` : `${w.customer} marked not paid`;
     await audit(ctx, "bakem", "edited", "bake_web_order", w.id, msg);

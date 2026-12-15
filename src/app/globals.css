@@ -787,6 +787,7 @@ body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; hei
 /* ───────── bake^m ───────── */
 .input-sm { min-height: 36px; padding: .3rem .7rem; width: auto; border-radius: 12px; font-size: .9rem; }
 .bk-web-wait { box-shadow: inset 3px 0 0 var(--rust, #A2452E); }
+.bk-cand { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .75rem; border: 1px solid var(--hair); border-radius: 14px; }
 .bk-pay { box-shadow: inset 3px 0 0 var(--pine, #3D6B4F); }
 .bk-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .bk-summary .bk-net { grid-column: 1 / -1; }

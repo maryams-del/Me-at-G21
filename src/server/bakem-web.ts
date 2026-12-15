@@ -3,10 +3,10 @@ import { z } from "zod";
 import { createHash, createHmac } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { users, bakeWebOrders, bakePayments, bakeOrders, bakeMenuItems, type BakeWebLine } from "@/db/schema";
+import { users, bakeWebOrders, bakePayments, bakeOrders, bakeMenuItems, bakePayers, type BakeWebLine } from "@/db/schema";
 import { env } from "@/lib/env";
 import { encryptField, decryptField, safeEqual } from "@/lib/crypto";
-import { siteItemToMenu, siteLineLabel, parseStcSms, suggestOrder, mapsLink, type PaymentGuess } from "@/lib/bakem-web";
+import { siteItemToMenu, siteLineLabel, parseStcSms, matchCandidates, mapsLink, type MatchReason, type PayerLink } from "@/lib/bakem-web";
 import { formatMoney } from "@/lib/money";
 
 /** The menu site is allowed to call these endpoints from the browser. */
@@ -92,17 +92,20 @@ export async function ingestSms(ownerId: string, text: string) {
   const db = getDb();
   const p = parseStcSms(text);
   const [r] = await db.insert(bakePayments).values({ ownerId, amountMinor: p.amountMinor, sender: p.sender, textEnc: enc(text.slice(0, 2000)), currency: "SAR" }).returning();
-  const guess = await guessFor(ownerId, { sender: r.sender, amountMinor: r.amountMinor, at: r.createdAt });
-  return { payment: r, guess };
+  const cands = matchCandidates({ sender: r.sender, amountMinor: r.amountMinor, at: r.createdAt }, await openOrders(ownerId), await loadPayers(ownerId));
+  return { payment: r, guess: cands[0] ? { orderId: cands[0].orderId, by: cands[0].reasons[0] } : null, candidates: cands };
+}
+
+async function loadPayers(ownerId: string): Promise<PayerLink[]> {
+  const rows = await getDb().select().from(bakePayers).where(eq(bakePayers.ownerId, ownerId));
+  return rows.map((r) => ({ payer: r.payer, customer: r.customer, location: dec(r.locationEnc) }));
 }
 
 async function openOrders(ownerId: string) {
-  return getDb().select({ id: bakeWebOrders.id, customer: bakeWebOrders.customer, totalMinor: bakeWebOrders.totalMinor, payment: bakeWebOrders.payment, createdAt: bakeWebOrders.createdAt })
+  const rows = await getDb().select({ id: bakeWebOrders.id, customer: bakeWebOrders.customer, totalMinor: bakeWebOrders.totalMinor, payment: bakeWebOrders.payment, createdAt: bakeWebOrders.createdAt, locationEnc: bakeWebOrders.locationEnc })
     .from(bakeWebOrders).where(and(eq(bakeWebOrders.ownerId, ownerId), isNull(bakeWebOrders.deletedAt), or(eq(bakeWebOrders.status, "pending"), and(eq(bakeWebOrders.status, "approved"), orderStillThere)),
       gte(bakeWebOrders.createdAt, new Date(Date.now() - 14 * 86_400_000))));
-}
-async function guessFor(ownerId: string, p: { sender: string | null; amountMinor: number | null; at: Date }) {
-  return suggestOrder(p, await openOrders(ownerId));
+  return rows.map(({ locationEnc, ...r }) => ({ ...r, location: dec(locationEnc) }));
 }
 
 /** Approved orders whose bake^m order was deleted (or is gone) drop out of the list and out of payment matching. */
@@ -114,7 +117,8 @@ export type WebOrderView = {
   id: string; status: string; payment: string; customer: string; house: string | null; location: string | null; due: string | null;
   lines: BakeWebLine[]; totalMinor: number; priceTbc: boolean; currency: string; notes: string | null; createdAt: string; orderId: string | null;
 };
-export type PaymentView = { id: string; amountMinor: number | null; sender: string | null; currency: string; text: string | null; createdAt: string; guess: (PaymentGuess & { customer: string; totalMinor: number }) | null };
+export type PaymentView = { id: string; amountMinor: number | null; sender: string | null; currency: string; text: string | null; createdAt: string;
+  candidates: { orderId: string; reasons: MatchReason[]; customer: string; totalMinor: number }[] };
 
 /** Website orders waiting for approval, plus approved ones from the last 3 days (to mark paid and send to the driver), and new payments. */
 export async function webOrdersState(ownerId: string) {
@@ -128,12 +132,13 @@ export async function webOrdersState(ownerId: string) {
   }));
   const pays = await db.select().from(bakePayments).where(and(eq(bakePayments.ownerId, ownerId), eq(bakePayments.status, "new"))).orderBy(desc(bakePayments.createdAt)).limit(30);
   const open = await openOrders(ownerId);
+  const payers = await loadPayers(ownerId);
   const byId = new Map(open.map((x) => [x.id, x]));
-  const payments: PaymentView[] = pays.map((p) => {
-    const g = suggestOrder({ sender: p.sender, amountMinor: p.amountMinor, at: p.createdAt }, open);
-    const o = g ? byId.get(g.orderId) : undefined;
-    return { id: p.id, amountMinor: p.amountMinor, sender: p.sender, currency: p.currency, text: dec(p.textEnc), createdAt: p.createdAt.toISOString(), guess: g && o ? { ...g, customer: o.customer, totalMinor: o.totalMinor } : null };
-  });
+  const payments: PaymentView[] = pays.map((p) => ({
+    id: p.id, amountMinor: p.amountMinor, sender: p.sender, currency: p.currency, text: dec(p.textEnc), createdAt: p.createdAt.toISOString(),
+    candidates: matchCandidates({ sender: p.sender, amountMinor: p.amountMinor, at: p.createdAt }, open, payers)
+      .map((c) => ({ ...c, customer: byId.get(c.orderId)!.customer, totalMinor: byId.get(c.orderId)!.totalMinor })),
+  }));
   return { orders, payments };
 }
 
