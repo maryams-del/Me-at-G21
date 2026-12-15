@@ -160,6 +160,8 @@ const firstName = (n: string) => n.trim().split(/\s+/)[0] || n;
 export function whenText(due: string): string {
   const [day, time] = due.split(/,\s*/);
   const d = /^(today|tomorrow|tonight)$/i.test(day) ? day.toLowerCase() : `on ${day}`;
+  const w = time?.match(/^(\S+?)\s*[–-]\s*(.+)$/);
+  if (w) return `${d} between ${w[1]} and ${w[2]}`;
   return time ? `${d} at ${time}` : d;
 }
 

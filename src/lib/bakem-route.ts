@@ -18,7 +18,8 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
  */
 export function parseDue(due: string | null | undefined, orderedAt: Date, tz: string): Date | null {
   if (!due) return null;
-  const m = due.trim().match(/^(.*?),\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i);
+  // "8 pm", or a window "8–8:30 pm" (its start)
+  const m = due.trim().match(/^(.*?),\s*(\d{1,2})(?::(\d{2}))?\s*(?:[–-]\s*\d{1,2}(?::\d{2})?\s*)?(am|pm)$/i);
   if (!m) return null;
   let h = Number(m[2]) % 12;
   if (m[4].toLowerCase() === "pm") h += 12;

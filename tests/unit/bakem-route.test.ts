@@ -10,6 +10,8 @@ describe("bake^m deliveries", () => {
     expect(parseDue("Thu 18 Dec, 8 pm", ordered, tz)?.toISOString()).toBe("2026-12-18T17:00:00.000Z");
     expect(parseDue("Fri 2 Jan, 9 am", ordered, tz)?.toISOString()).toBe("2027-01-02T06:00:00.000Z");
     expect(parseDue("whenever", ordered, tz)).toBeNull();
+    expect(parseDue("Today, 8–8:30 pm", ordered, tz)?.toISOString()).toBe("2026-12-16T17:00:00.000Z");
+    expect(parseDue("Tomorrow, 11–11:30 am", ordered, tz)?.toISOString()).toBe("2026-12-17T08:00:00.000Z");
     expect(windowLabel(new Date("2026-12-16T17:00:00Z"), tz)).toBe("8:00–8:30 pm");
     expect(windowLabel(new Date("2026-12-16T08:45:00Z"), tz)).toBe("11:45 am–12:15 pm");
   });
