@@ -54,6 +54,7 @@ describe("bake^m website orders", () => {
     const o = { customer: "Sara Khan", lines: [{ label: "Garlic bread · With cheese", qty: 1 }], totalMinor: 4900, currency: "SAR", payment: "unpaid" };
     expect(acceptMessage(o)).toMatch(/^Hi Sara! 🍯\nYour bakeᵐ order is confirmed:/);
     expect(acceptMessage({ ...o, due: "Today, 8 pm" })).toContain("Your order will be delivered today at 8 pm promptly!");
+    expect(acceptMessage({ ...o, due: "Today, between 8 and 8:30 pm" })).toContain("Your order will be delivered today between 8 and 8:30 pm promptly!");
     expect(acceptMessage({ ...o, due: "Today, 8–8:30 pm" })).toContain("Your order will be delivered today between 8 and 8:30 pm promptly!");
     expect(acceptMessage({ ...o, due: "Thu 18 Dec, 11–11:30 am", pickup: true })).toContain("ready for pickup on Thu 18 Dec between 11 and 11:30 am!");
     expect(acceptMessage({ ...o, due: "Thu 18 Dec, 11 am" })).toContain("delivered on Thu 18 Dec at 11 am promptly!");
