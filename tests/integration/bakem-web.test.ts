@@ -39,6 +39,16 @@ describe("bake^m website orders", () => {
     expect(again.ok).toBe(false);
     st = await webOrdersState(o.id);
     expect(st.orders[0]).toMatchObject({ status: "approved", payment: "paid" });
+    // two orders from the same person both arrive; deleting the approved one's bake^m order clears it from the list
+    const w2 = await createWebOrder({ name: "Sara", house: "12B", geo: [21.6, 39.3], cart: [{ id: "garlic", name: "Garlic bread", qty: 1, unit: 35, sel: {} }] }, "1.2.3.4");
+    const w3 = await createWebOrder({ name: "Sara", house: "12B", geo: [21.6, 39.3], cart: [{ id: "garlic", name: "Garlic bread", qty: 1, unit: 35, sel: {} }] }, "1.2.3.4");
+    expect((await webOrdersState(o.id)).orders.filter((x) => x.status === "pending").map((x) => x.id).sort()).toEqual([w2.id, w3.id].sort());
+    const appr = await ok("bakem.web.approve", { id: w2.id });
+    await ok("bakem.order.delete", { id: appr.id });
+    st = await webOrdersState(o.id);
+    expect(st.orders.map((x) => x.id)).not.toContain(w2.id);
+    await ok("bakem.web.hide", { id: w.id });
+    expect((await webOrdersState(o.id)).orders.map((x) => x.id)).toEqual([w3.id]);
   });
 
   it("price-to-be-confirmed orders take a final total; rejected ones never count; other owners can't touch them", async () => {

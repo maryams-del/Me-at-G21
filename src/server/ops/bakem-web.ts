@@ -101,3 +101,15 @@ export const bakeSmsRotate = defineOp({
     return { id: null, message: "New key made — paste it into the Shortcut" };
   },
 });
+
+/** Take a website order off the list (approved ones keep their bake^m order and revenue). */
+export const bakeWebHide = defineOp({
+  name: "bakem.web.hide", module: "bakem", label: "Remove a website order from the list", aiAllowed: false,
+  schema: z.object({ id: zId }),
+  summarize: () => "Remove a website order from the list",
+  async run(ctx, i) {
+    const w = await loadWeb(ctx, i.id);
+    await ctx.tx.update(bakeWebOrders).set({ deletedAt: ctx.now, updatedAt: ctx.now }).where(eq(bakeWebOrders.id, w.id));
+    return { id: w.id, message: w.status === "approved" ? "Removed from the list — the order stays in revenue" : "Removed" };
+  },
+});

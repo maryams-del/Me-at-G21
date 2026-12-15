@@ -88,6 +88,7 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
               {o.payment !== "paid" && <button className="btn btn-sm" disabled={!!busy} onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: "paid" })}>Mark paid</button>}
               {o.payment !== "cod" && <button className="btn btn-sm" disabled={!!busy} onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: o.payment === "paid" ? "unpaid" : "cod" }, o.payment === "paid" ? "Mark this order as not paid?" : undefined)}>{o.payment === "paid" ? "Undo paid" : "Needs payment"}</button>}
               <button className="btn btn-sm" onClick={() => toDriver(o)}>Send to driver</button>
+              {!pending && <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(o.id, "bakem.web.hide", { id: o.id })}>Done</button>}
               {pending && <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(o.id, "bakem.web.reject", { id: o.id }, `Reject ${o.customer}'s order? It won't count as revenue.`)}>Reject</button>}
             </div>
           </div>

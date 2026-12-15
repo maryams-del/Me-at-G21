@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { and, eq, isNull, inArray } from "drizzle-orm";
-import { bakeMenuItems, bakePurchases, bakePurchaseFiles, bakeOrders, users } from "@/db/schema";
+import { bakeMenuItems, bakePurchases, bakePurchaseFiles, bakeOrders, bakeWebOrders, users } from "@/db/schema";
 import { defineOp, zDate, zAmount, zCurrency, zId, zText, zOptText } from "./registry";
 import { audit, UserError, type Ctx } from "../audit";
 import { toMinor, formatMoney, decimalsFor } from "@/lib/money";
@@ -220,6 +220,8 @@ export const bakeOrderDelete = defineOp({
     const res = await ctx.tx.update(bakeOrders).set({ deletedAt: ctx.now })
       .where(and(eq(bakeOrders.id, i.id), eq(bakeOrders.ownerId, ctx.ownerId), isNull(bakeOrders.deletedAt))).returning({ amount: bakeOrders.amountMinor, currency: bakeOrders.currency });
     if (!res.length) throw new UserError("Order not found");
+    // A website order it came from leaves the "Website orders" list with it.
+    await ctx.tx.update(bakeWebOrders).set({ deletedAt: ctx.now, updatedAt: ctx.now }).where(and(eq(bakeWebOrders.orderId, i.id), eq(bakeWebOrders.ownerId, ctx.ownerId)));
     await audit(ctx, "bakem", "deleted", "bake_order", i.id, `Deleted an order (${formatMoney(res[0].amount, res[0].currency)})`);
     return { id: i.id, message: "Order deleted" };
   },

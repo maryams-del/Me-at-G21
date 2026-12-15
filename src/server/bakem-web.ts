@@ -98,12 +98,15 @@ export async function ingestSms(ownerId: string, text: string) {
 
 async function openOrders(ownerId: string) {
   return getDb().select({ id: bakeWebOrders.id, customer: bakeWebOrders.customer, totalMinor: bakeWebOrders.totalMinor, payment: bakeWebOrders.payment, createdAt: bakeWebOrders.createdAt })
-    .from(bakeWebOrders).where(and(eq(bakeWebOrders.ownerId, ownerId), isNull(bakeWebOrders.deletedAt), inArray(bakeWebOrders.status, ["pending", "approved"]),
+    .from(bakeWebOrders).where(and(eq(bakeWebOrders.ownerId, ownerId), isNull(bakeWebOrders.deletedAt), or(eq(bakeWebOrders.status, "pending"), and(eq(bakeWebOrders.status, "approved"), orderStillThere)),
       gte(bakeWebOrders.createdAt, new Date(Date.now() - 14 * 86_400_000))));
 }
 async function guessFor(ownerId: string, p: { sender: string | null; amountMinor: number | null; at: Date }) {
   return suggestOrder(p, await openOrders(ownerId));
 }
+
+/** Approved orders whose bake^m order was deleted (or is gone) drop out of the list and out of payment matching. */
+const orderStillThere = sql`exists (select 1 from bake_orders bo where bo.id = ${bakeWebOrders.orderId} and bo.deleted_at is null)`;
 
 /* ───────────── What the bake^m page shows ───────────── */
 
@@ -118,7 +121,7 @@ export async function webOrdersState(ownerId: string) {
   const db = getDb();
   const recent = new Date(Date.now() - 3 * 86_400_000);
   const rows = await db.select().from(bakeWebOrders).where(and(eq(bakeWebOrders.ownerId, ownerId), isNull(bakeWebOrders.deletedAt),
-    or(eq(bakeWebOrders.status, "pending"), and(eq(bakeWebOrders.status, "approved"), gte(bakeWebOrders.updatedAt, recent))))).orderBy(desc(bakeWebOrders.createdAt)).limit(60);
+    or(eq(bakeWebOrders.status, "pending"), and(eq(bakeWebOrders.status, "approved"), gte(bakeWebOrders.updatedAt, recent), orderStillThere)))).orderBy(desc(bakeWebOrders.createdAt)).limit(60);
   const orders: WebOrderView[] = rows.map((r) => ({
     id: r.id, status: r.status, payment: r.payment, customer: r.customer, house: dec(r.houseEnc), location: dec(r.locationEnc), due: r.due,
     lines: r.lines, totalMinor: r.totalMinor, priceTbc: r.priceTbc, currency: r.currency, notes: r.notes, createdAt: r.createdAt.toISOString(), orderId: r.orderId,
