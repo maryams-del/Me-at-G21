@@ -54,7 +54,7 @@ export async function createWebOrder(input: z.infer<typeof webOrderInput>, ip: s
   const totalMinor = lines.reduce((a, l) => a + l.qty * l.unitMinor, 0);
   const [r] = await getDb().insert(bakeWebOrders).values({
     ownerId: o.id, customer: input.name, houseEnc: enc(input.house), locationEnc: enc(input.geo ? mapsLink(input.geo[0], input.geo[1]) : null),
-    due: null, lines, totalMinor, priceTbc, currency: "SAR", notes: input.notes || null, ipHash: ipHash(ip),
+    due: input.due ?? null, lines, totalMinor, priceTbc, currency: "SAR", notes: input.notes || null, ipHash: ipHash(ip),
   }).returning({ id: bakeWebOrders.id });
   return { owner: o, id: r.id, totalMinor, priceTbc, lines };
 }

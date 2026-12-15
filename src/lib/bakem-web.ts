@@ -156,22 +156,32 @@ export function suggestOrder(p: { sender: string | null; amountMinor: number | n
 export const STC_NUMBER = "0506969025";
 const firstName = (n: string) => n.trim().split(/\s+/)[0] || n;
 
-export function acceptMessage(o: { customer: string; lines: { label: string; qty: number }[]; totalMinor: number; currency: string; payment: string }): string {
+/** "Today, 8 pm" → "today at 8 pm"; "Thu 18 Dec, 8 pm" → "on Thu 18 Dec at 8 pm". */
+export function whenText(due: string): string {
+  const [day, time] = due.split(/,\s*/);
+  const d = /^(today|tomorrow|tonight)$/i.test(day) ? day.toLowerCase() : `on ${day}`;
+  return time ? `${d} at ${time}` : d;
+}
+
+export function acceptMessage(o: { customer: string; lines: { label: string; qty: number }[]; totalMinor: number; currency: string; payment: string; due?: string | null }): string {
   return [
-    `Hi ${firstName(o.customer)}! 🍯 Your bakeᵐ order is confirmed:`,
+    `Hi ${firstName(o.customer)}! 🍯`,
+    "Your bakeᵐ order is confirmed:",
     "",
     ...o.lines.map((l) => `• ${l.qty} × ${l.label}`),
-    "",
     `Total: ${formatMoney(o.totalMinor, o.currency)}`,
-    o.payment === "paid" ? "We've received your payment – thank you!" : `You can pay by STC Pay to ${STC_NUMBER}, or let us know if you'd like to pay on delivery.`,
+    "",
+    o.payment === "paid" ? "We've received your payment – thank you!" : `You can pay by STC Pay to ${STC_NUMBER}`,
+    o.due ? `Your order will be delivered ${whenText(o.due)} promptly!` : null,
     "",
     "Thank you for ordering with us 🤎",
-  ].join("\n");
+  ].filter((x) => x !== null).join("\n");
 }
 
 export function declineMessage(o: { customer: string; totalMinor: number; currency: string; payment: string }): string {
   return [
     `Hi ${firstName(o.customer)}, thank you so much for your order 🤎`,
+    "",
     "Unfortunately we can't take it this time – we're really sorry.",
     o.payment === "paid" ? `We'll refund your ${formatMoney(o.totalMinor, o.currency)} right away.` : null,
     "We'd love to bake for you another time!",

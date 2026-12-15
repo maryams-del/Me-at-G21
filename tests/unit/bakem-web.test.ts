@@ -52,7 +52,9 @@ describe("bake^m website orders", () => {
 
   it("writes the customer messages", () => {
     const o = { customer: "Sara Khan", lines: [{ label: "Garlic bread · With cheese", qty: 1 }], totalMinor: 4900, currency: "SAR", payment: "unpaid" };
-    expect(acceptMessage(o)).toMatch(/^Hi Sara! .*confirmed/);
+    expect(acceptMessage(o)).toMatch(/^Hi Sara! 🍯\nYour bakeᵐ order is confirmed:/);
+    expect(acceptMessage({ ...o, due: "Today, 8 pm" })).toContain("Your order will be delivered today at 8 pm promptly!");
+    expect(acceptMessage({ ...o, due: "Thu 18 Dec, 11 am" })).toContain("delivered on Thu 18 Dec at 11 am promptly!");
     expect(acceptMessage(o)).toContain("STC Pay to 0506969025");
     expect(acceptMessage({ ...o, payment: "paid" })).toContain("received your payment");
     expect(declineMessage({ ...o, payment: "paid" })).toMatch(/refund/);
