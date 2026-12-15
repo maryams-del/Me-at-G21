@@ -249,14 +249,14 @@ export function recipeCost(r: Recipe, p: CostPrices) {
 
 /* ───── Price list (selling prices from the sheet) and how each menu item is costed ───── */
 
-const HONEY_SIZES = [
+export const HONEY_SIZES = [
   { name: "Small round (8 pcs)", pieces: 8, pkg: "pkg_honey_small", words: "small/small round/8 piece/8pc/8 pc" },
   { name: "Mini loaf (10 pcs)", pieces: 10, pkg: "pkg_honey_mini", words: "mini/loaf/10 piece/10pc/10 pc" },
   { name: "Round (20 pcs)", pieces: 20, pkg: "pkg_honey_round", words: "round/20 piece/20pc/20 pc" },
   { name: "Feast deal (2 rounds)", pieces: 40, pkg: "pkg_honey_feast", words: "feast/deal/2 rounds/two rounds" },
 ] as const;
 type Flavour = "classic" | "cc" | "nutella" | "hh" | "hpcc" | "hpnut";
-const HONEY_FLAVOURS: { key: Flavour; name: string; words: string; prices: [number, number, number, number] }[] = [
+export const HONEY_FLAVOURS: { key: Flavour; name: string; words: string; prices: [number, number, number, number] }[] = [
   { key: "classic", name: "Classic", words: "classic/plain/original/no filling/without filling", prices: [14, 16, 30, 60] },
   { key: "cc", name: "Cream cheese", words: "cream cheese/creamcheese/cheese filling", prices: [17, 21, 40, 79] },
   { key: "nutella", name: "Nutella", words: "nutella/chocolate", prices: [25, 30, 58, 115] },

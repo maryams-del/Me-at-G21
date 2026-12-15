@@ -1,0 +1,46 @@
+import { describe, it, expect } from "vitest";
+import { siteItemToMenu, parseStcSms, suggestOrder, nameScore, driverMessage } from "@/lib/bakem-web";
+import { PRICE_LIST } from "@/lib/bakem-costs";
+
+describe("bake^m website orders", () => {
+  it("maps site cart lines to the G21 price list names", () => {
+    const k = (m: { product: string; variant: string | null }) => `${m.product}|${m.variant}`;
+    const known = new Set(PRICE_LIST.map((x) => `${x.product}|${x.variant}`));
+    for (const sel of <Record<string, string>[]>[{ filling: "nutella", size: "standard" }, { filling: "half", size: "feast", halves: "nutella,cheese" }, { filling: "half", size: "small", halves: "classic,cheese" }, { filling: "classic", size: "mini" }])
+      expect(known.has(k(siteItemToMenu({ id: "honeycomb", name: "Honeycomb bread", sel })))).toBe(true);
+    expect(siteItemToMenu({ id: "honeycomb", name: "", sel: { filling: "half", size: "small", halves: "classic,nutella" } }).variant).toBe("Half plain & Nutella · Small round (8 pcs)");
+    expect(known.has(k(siteItemToMenu({ id: "garlic", name: "", sel: { cheese: "cheese" } })))).toBe(true);
+    expect(known.has(k(siteItemToMenu({ id: "chicken", name: "", sel: { chicken: "extra", spice: "spicy" } })))).toBe(true);
+    expect(siteItemToMenu({ id: "cinnamon", name: "Cinnamon rolls", sel: { shape: "crois2" } })).toEqual({ product: "Cinnamon rolls", variant: "Croissant-shaped" });
+    expect(siteItemToMenu({ id: "zzz", name: "Something new", opts: "Big" })).toEqual({ product: "Something new", variant: "Big" });
+  });
+
+  it("reads STC Pay texts in English and Arabic", () => {
+    expect(parseStcSms("You have received SAR 45.00 from MARYAM AYUB on 16/12/2026")).toEqual({ amountMinor: 4500, sender: "MARYAM AYUB" });
+    expect(parseStcSms("Incoming transfer\nAmount: 1,250.5 SAR\nFrom: Sara Al-Qahtani\nBalance: 300 SAR")).toEqual({ amountMinor: 125050, sender: "Sara Al-Qahtani" });
+    const ar = parseStcSms("حوالة واردة\nالمبلغ: ٤٥٫٠٠ ر.س\nمن: نورة محمد\n0551234567");
+    expect(ar).toEqual({ amountMinor: 4500, sender: "نورة محمد" });
+    expect(parseStcSms("Received 32 SR from 0551234567").sender).toBeNull();
+  });
+
+  it("suggests the order by name first, then by amount", () => {
+    const at = new Date("2026-12-16T10:00:00Z"), t = new Date("2026-12-16T09:00:00Z");
+    const orders = [
+      { id: "a", customer: "Sara", totalMinor: 4500, payment: "unpaid", createdAt: t },
+      { id: "b", customer: "Huda Khan", totalMinor: 3200, payment: "unpaid", createdAt: t },
+      { id: "c", customer: "Ali", totalMinor: 3200, payment: "paid", createdAt: t },
+    ];
+    expect(suggestOrder({ sender: "SARAH AHMED", amountMinor: 9999, at }, orders)).toEqual({ orderId: "a", by: "name" });
+    expect(suggestOrder({ sender: "Omar", amountMinor: 3200, at }, orders)).toEqual({ orderId: "b", by: "amount" });
+    expect(suggestOrder({ sender: "Omar", amountMinor: 1, at }, orders)).toBeNull();
+    expect(nameScore("نورة محمد", "نوره")).toBe(1);
+  });
+
+  it("writes the driver message", () => {
+    const m = driverMessage({ customer: "Sara", house: "12B", location: "https://maps.google.com/?q=1,2", due: "Today at 5 pm", lines: [{ label: "Garlic bread", qty: 2 }], totalMinor: 9800, currency: "SAR", payment: "cod" });
+    expect(m).toContain("House no.: 12B");
+    expect(m).toContain("https://maps.google.com/?q=1,2");
+    expect(m).toMatch(/NEEDS TO PAY/);
+    expect(driverMessage({ customer: "S", house: null, location: null, due: null, lines: [], totalMinor: 1, currency: "SAR", payment: "paid" })).toMatch(/PAID/);
+  });
+});

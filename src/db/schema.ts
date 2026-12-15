@@ -966,3 +966,53 @@ export const bakeOrders = pgTable("bake_orders", {
   updatedAt: updatedAt(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [index("bake_orders_owner_idx").on(t.ownerId)]);
+
+/** One line of an order placed on the bake^m website. Prices are what the menu site showed. */
+export type BakeWebLine = { product: string; variant: string | null; label: string; qty: number; unitMinor: number; gift: boolean };
+
+/**
+ * Orders placed on the bake^m website (maryamayub.com/bakem). They wait here until the owner approves them;
+ * only then do they become a bake^m order and count as revenue. House number and location are encrypted.
+ */
+export const bakeWebOrders = pgTable("bake_web_orders", {
+  id: id(),
+  ownerId: owner(),
+  /** pending → approved | rejected */
+  status: text("status").notNull().default("pending"),
+  /** unpaid → paid | cod (cash / pay on delivery) */
+  payment: text("payment").notNull().default("unpaid"),
+  customer: text("customer").notNull(),
+  houseEnc: text("house_enc"),
+  locationEnc: text("location_enc"),
+  /** When it should arrive, as the customer chose it ("Tomorrow, 11 am"). */
+  due: text("due"),
+  lines: jsonb("lines").$type<BakeWebLine[]>().notNull().default([]),
+  totalMinor: money("total_minor").notNull(),
+  /** True when some items are still to be priced (gift packaging, price TBC). */
+  priceTbc: boolean("price_tbc").notNull().default(false),
+  currency: text("currency").notNull().default("SAR"),
+  notes: text("notes"),
+  /** The bake^m order created on approval. */
+  orderId: uuid("order_id").references(() => bakeOrders.id, { onDelete: "set null" }),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  /** Hash of the sender's network address, only for rate limiting. */
+  ipHash: text("ip_hash"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("bake_web_orders_owner_idx").on(t.ownerId, t.status)]);
+
+/** Money received (read from an STC Pay text message forwarded by the owner's iPhone Shortcut). The text is encrypted. */
+export const bakePayments = pgTable("bake_payments", {
+  id: id(),
+  ownerId: owner(),
+  amountMinor: money("amount_minor"),
+  currency: text("currency").notNull().default("SAR"),
+  sender: text("sender"),
+  textEnc: text("text_enc"),
+  /** new → matched | ignored */
+  status: text("status").notNull().default("new"),
+  webOrderId: uuid("web_order_id").references(() => bakeWebOrders.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index("bake_payments_owner_idx").on(t.ownerId, t.status)]);

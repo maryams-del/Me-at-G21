@@ -10,6 +10,9 @@ import { fmtDate } from "@/lib/format";
 import { itemLabel } from "@/lib/bakem";
 import { OrderForm, PurchaseForm, PriceList, BakemTabs, CurrencyPicker } from "./BakemForms";
 import { RecipeCards, CostPricesForm } from "./BakemCosts";
+import { WebOrders, SmsSetup } from "./WebOrders";
+import { webOrdersState, smsKey } from "@/server/bakem-web";
+import { env } from "@/lib/env";
 import { resolvePrices, itemCost, recipeCost, ACTIVE_RECIPES, INGREDIENTS, PRICE_LIST, NUTELLA_PER_PIECE_G, EXTRA_CHICKEN_G, EXTRA_SAUCE } from "@/lib/bakem-costs";
 
 const SUPPLIES = ["Flour", "Yeast", "Milk", "Butter", "Eggs", "Sugar", "Honey", "Cream cheese", "Nutella", "Nido milk powder", "Ghee", "Cardamom", "Garlic", "Mozzarella", "Boxes", "Baking paper"];
@@ -38,6 +41,8 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
     + s.menu.filter((m) => m.active && m.priceMinor === null && PRICE_LIST.some((x) => !x.retired && k2(x.product, x.variant) === k2(m.product, m.variant))).length;
   const unit = 10 ** decimalsFor(cur);
   const money = (n: number) => formatMoney(Math.round(n * unit), cur);
+  const isSiteOwner = o.email.trim().toLowerCase() === env.ownerEmail;
+  const web = isSiteOwner ? await webOrdersState(o.id) : { orders: [], payments: [] };
 
   return (
     <>
@@ -66,6 +71,8 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
         <div className="tile min-h-0"><p className="t-small text-ink-2">Earned</p><p className="t-num text-[1.45rem] md:text-[1.8rem] mt-2">{formatMoney(s.earned, cur)}</p></div>
         <div className="tile min-h-0"><p className="t-small text-ink-2">Spent on supplies</p><p className="t-num text-[1.45rem] md:text-[1.8rem] mt-2">{formatMoney(s.spent, cur)}</p></div>
       </div>
+
+      <WebOrders orders={web.orders} payments={web.payments} />
 
       <BakemTabs start={sp.tab} tabs={[
         { key: "orders", label: "Orders", body: s.orders.length === 0 ? <Empty>No orders yet. Tap + and paste the WhatsApp message.</Empty> : (
@@ -203,6 +210,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
           </div>
         ) },
       ]} />
+      {isSiteOwner && <SmsSetup url={`${env.origin}/api/bakem/stc`} keyValue={smsKey(o)} />}
     </>
   );
 }

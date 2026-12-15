@@ -785,6 +785,9 @@ body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; hei
 @media (max-width: 640px) { .outlook-total { font-size: 1.65rem; } .share-row { font-size: .78rem; gap: .35rem; } }
 
 /* ───────── bake^m ───────── */
+.input-sm { min-height: 36px; padding: .3rem .7rem; width: auto; border-radius: 12px; font-size: .9rem; }
+.bk-web-wait { box-shadow: inset 3px 0 0 var(--rust, #A2452E); }
+.bk-pay { box-shadow: inset 3px 0 0 var(--pine, #3D6B4F); }
 .bk-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .bk-summary .bk-net { grid-column: 1 / -1; }
 @media (min-width: 900px) { .bk-summary { grid-template-columns: 2fr 1fr 1fr; } .bk-summary .bk-net { grid-column: auto; } }
