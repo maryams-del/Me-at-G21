@@ -962,6 +962,18 @@ export const bakeOrders = pgTable("bake_orders", {
   currency: text("currency").notNull().default("SAR"),
   rawMessage: text("raw_message"),
   notes: text("notes"),
+  /* Delivery (for the driver's list). House number and map link are encrypted. */
+  houseEnc: text("house_enc"),
+  locationEnc: text("location_enc"),
+  /** Start of the 30-minute delivery window. */
+  dueAt: timestamp("due_at", { withTimezone: true }),
+  /** unpaid | paid | cod */
+  payment: text("payment").notNull().default("unpaid"),
+  deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  /** The driver confirmed he collected the cash. */
+  cashAt: timestamp("cash_at", { withTimezone: true }),
+  /** Collected by the customer: never on the driver's list. */
+  pickup: boolean("pickup").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -986,6 +998,9 @@ export const bakeWebOrders = pgTable("bake_web_orders", {
   locationEnc: text("location_enc"),
   /** When it should arrive, as the customer chose it ("Tomorrow, 11 am"). */
   due: text("due"),
+  dueAt: timestamp("due_at", { withTimezone: true }),
+  /** The customer collects it themselves (no house number or location). */
+  pickup: boolean("pickup").notNull().default(false),
   lines: jsonb("lines").$type<BakeWebLine[]>().notNull().default([]),
   totalMinor: money("total_minor").notNull(),
   /** True when some items are still to be priced (gift packaging, price TBC). */

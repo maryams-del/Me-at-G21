@@ -9,11 +9,15 @@ import { FrequentlyVisited } from "@/components/home/FrequentlyVisited";
 import { HomeNoZoom } from "@/components/home/HomeNoZoom";
 import { SpacePages } from "@/components/home/SpacePages";
 import { Glyph, type GlyphKind } from "@/components/Glyph";
+import { deliveryOwnerFor } from "@/server/bakem-delivery";
 
 export default async function Dashboard() {
   const o = await pageOwner();
   const s = await dashboardState(o);
   const mine = await customSpacesState(o);
+  const deliveryOwner = await deliveryOwnerFor(o);
+  const delivers = !!deliveryOwner;
+  const isDriver = delivers && deliveryOwner!.id !== o.id;
   const tz = o.timezone;
   const hm = (at: Date) => formatInstant(at, tz, { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -47,7 +51,7 @@ export default async function Dashboard() {
   const items: { key: string; name: string; href: string; glyph: GlyphKind; section: string }[] = [
     ...BUILTIN_SPACES.flatMap((base) => {
       const b = builtinSpace(base.href, o.settings)!;
-      return b.hidden ? [] : [{ key: b.href, name: b.label, href: b.href, glyph: b.glyph, section: b.section }];
+      return b.hidden || (base.driverOnly && !delivers) ? [] : [{ key: b.href, name: b.label, href: b.href, glyph: b.glyph, section: b.section }];
     }),
     ...mine.map((c) => ({ key: `/spaces/${c.space.id}`, name: c.space.name, href: `/spaces/${c.space.id}`, glyph: isSpaceGlyph(c.space.glyph) ? c.space.glyph : ("projects" as const), section: c.space.section })),
   ];
@@ -56,6 +60,8 @@ export default async function Dashboard() {
     ...bySavedOrder(sectionNames, (t) => t, order.sections).flatMap((t) => bySavedOrder(items.filter((x) => x.section === t), (x) => x.key, order.cards[t])),
     { key: "/history", name: "History", href: "/history", glyph: "history" as GlyphKind, section: "" },
   ];
+  // The driver's quick access: Deliveries first on his home screen.
+  if (isDriver) spaces.sort((a, b) => Number(b.href === "/deliveries") - Number(a.href === "/deliveries"));
 
   return (
     <div className="grid gap-9 md:gap-12">

@@ -39,7 +39,7 @@ export const CUSTOM_TINT = "#AFA6C2";
 
 /* ───── Built-in spaces: the owner can rename them, change their icon or section, or hide them ───── */
 
-export type BuiltinSpace = { href: string; label: string; glyph: GlyphKind; d: string; section: string };
+export type BuiltinSpace = { href: string; label: string; glyph: GlyphKind; d: string; section: string; /** Only for the bakery owner and her delivery driver. */ driverOnly?: boolean };
 /** Every built-in space, in its default section and order. */
 export const BUILTIN_SPACES: BuiltinSpace[] = [
   { href: "/finance/charity", label: "Charity", glyph: "charity", d: "Donations, monthly and yearly totals", section: "Money" },
@@ -59,6 +59,7 @@ export const BUILTIN_SPACES: BuiltinSpace[] = [
   { href: "/admin/expiries", label: "Expiries & renewals", glyph: "expiries", d: "IDs, licences, anything that runs out", section: "Life admin" },
   { href: "/admin/documents", label: "Documents & IDs", glyph: "documents", d: "Encrypted files and ID numbers", section: "Life admin" },
   { href: "/vault", label: "Secure vault", glyph: "vault", d: "Locked away", section: "Life admin" },
+  { href: "/deliveries", label: "Deliveries", glyph: "home", d: "Today's bake^m drop-offs, in order", section: "Work", driverOnly: true },
 ];
 export const isBuiltinHref = (h: string) => BUILTIN_SPACES.some((s) => s.href === h);
 

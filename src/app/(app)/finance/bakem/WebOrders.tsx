@@ -92,7 +92,7 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
           <div key={o.id} className={`panel p-4 bk-web${pending ? " bk-web-wait" : ""}`}>
             <div className="flex justify-between gap-3 items-start">
               <div className="min-w-0">
-                <p className="font-semibold">{o.customer} <span className="t-meta font-normal">· website · {ago(o.createdAt)}</span></p>
+                <p className="font-semibold">{o.customer} <span className="t-meta font-normal">· {o.pickup ? "pickup" : "delivery"} · {ago(o.createdAt)}</span></p>
                 <p className="t-small text-ink-2">{o.lines.map((l) => `${l.qty} × ${l.label}`).join(", ")}</p>
               </div>
               <span className="t-num shrink-0">{formatMoney(o.totalMinor, o.currency)}{o.priceTbc && <span className="t-meta block text-right">+ TBC</span>}</span>
@@ -120,7 +120,7 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
                 <button className={`btn btn-sm${paid ? " btn-primary" : ""}`} aria-pressed={paid} disabled={!!busy || paid} onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: "paid" })}>Paid</button>
                 <button className={`btn btn-sm${o.payment === "cod" ? " btn-primary" : ""}`} aria-pressed={o.payment === "cod"} disabled={!!busy || o.payment === "cod"}
                   onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: "cod" }, paid ? "Change this order to not paid?" : undefined)}>Not paid</button>
-                <button className="btn btn-sm" onClick={() => openWhatsApp(driverMessage(o))}>Send to driver</button>
+                {!o.pickup && <button className="btn btn-sm" onClick={() => openWhatsApp(driverMessage(o))}>Send to driver</button>}
                 <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(o.id, "bakem.web.hide", { id: o.id })}>Done</button>
               </div>
             )}
@@ -149,6 +149,39 @@ export function SmsSetup({ url, keyValue }: { url: string; keyValue: string }) {
         <button className="btn btn-sm justify-self-start" onClick={() => copy(keyValue)}>Copy key</button>
         <button className="btn btn-sm btn-ghost justify-self-start" disabled={!!busy} onClick={() => run("rot", "bakem.sms.rotate", {}, "Make a new key? The Shortcut stops working until you paste the new one in.")}>Make a new key</button>
       </div>
+    </details>
+  );
+}
+
+/** Who drives, and where deliveries start from. */
+export function DeliverySetup({ driver, accounts, kitchenSet }: { driver: string | null; accounts: string[]; kitchenSet: boolean }) {
+  const { busy, run } = useOp();
+  const [loc, setLoc] = useState("");
+  const here = () => {
+    if (!("geolocation" in navigator)) return toast("This phone can't share its location", "error");
+    navigator.geolocation.getCurrentPosition(
+      (p) => run("k", "bakem.kitchen.set", { location: `${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}` }),
+      () => toast("Location is off for this site. Paste a map link instead.", "error"), { enableHighAccuracy: true, timeout: 15000 });
+  };
+  return (
+    <details className="panel p-4 mt-6" open={!driver || !kitchenSet}>
+      <summary className="font-semibold cursor-pointer">Deliveries</summary>
+      <p className="t-small text-ink-2 mt-2">Approved delivery orders go on the driver&apos;s Deliveries list, in the best order to drive them. Pickups don&apos;t.</p>
+      <label className="field mt-3"><span className="label">Driver</span>
+        <select className="select" value={driver ?? ""} disabled={!!busy} onChange={(e) => run("d", "bakem.driver.set", { email: e.target.value || null })}>
+          <option value="">No driver</option>
+          {accounts.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select>
+        {!accounts.length && <span className="t-meta">Invite the driver in Settings first.</span>}
+      </label>
+      <div className="field mt-3"><span className="label">Kitchen (where deliveries start) {kitchenSet && <span className="chip chip-pine ml-1">Saved</span>}</span>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-sm" disabled={!!busy} onClick={here}>Use my current location</button>
+          <input className="input input-sm flex-1 min-w-[12rem]" placeholder="…or paste a Google Maps link" value={loc} onChange={(e) => setLoc(e.target.value)} />
+          {loc.trim() && <button className="btn btn-sm btn-primary" disabled={!!busy} onClick={() => run("k", "bakem.kitchen.set", { location: loc })}>Save</button>}
+        </div>
+      </div>
+      <a className="btn btn-sm mt-3 justify-self-start" href="/deliveries">Open the driver&apos;s list</a>
     </details>
   );
 }

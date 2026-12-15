@@ -8,6 +8,7 @@ import { env } from "@/lib/env";
 import { encryptField, decryptField, safeEqual } from "@/lib/crypto";
 import { siteItemToMenu, siteLineLabel, parseStcSms, matchCandidates, mapsLink, type MatchReason, type PayerLink } from "@/lib/bakem-web";
 import { formatMoney } from "@/lib/money";
+import { parseDue } from "@/lib/bakem-route";
 
 /** The menu site is allowed to call these endpoints from the browser. */
 export const SITE_ORIGINS = ["https://maryamayub.com", "https://www.maryamayub.com"];
@@ -40,6 +41,7 @@ export const webOrderInput = z.object({
     qty: z.number().int().min(1).max(50), unit: z.number().min(0).max(5000).nullable().optional(),
     sel: z.record(z.string().max(40), z.string().max(60)).optional(), gift: z.boolean().optional(),
   })).min(1).max(30),
+  pickup: z.boolean().optional(),
   website: z.string().max(0).optional(), // honeypot: real customers never fill it
 });
 
@@ -53,8 +55,8 @@ export async function createWebOrder(input: z.infer<typeof webOrderInput>, ip: s
   const priceTbc = input.cart.some((c) => c.unit == null);
   const totalMinor = lines.reduce((a, l) => a + l.qty * l.unitMinor, 0);
   const [r] = await getDb().insert(bakeWebOrders).values({
-    ownerId: o.id, customer: input.name, houseEnc: enc(input.house), locationEnc: enc(input.geo ? mapsLink(input.geo[0], input.geo[1]) : null),
-    due: input.due ?? null, lines, totalMinor, priceTbc, currency: "SAR", notes: input.notes || null, ipHash: ipHash(ip),
+    ownerId: o.id, customer: input.name, pickup: !!input.pickup, houseEnc: input.pickup ? null : enc(input.house), locationEnc: input.pickup ? null : enc(input.geo ? mapsLink(input.geo[0], input.geo[1]) : null),
+    due: input.due ?? null, dueAt: parseDue(input.due, new Date(), o.timezone || "Asia/Riyadh"), lines, totalMinor, priceTbc, currency: "SAR", notes: input.notes || null, ipHash: ipHash(ip),
   }).returning({ id: bakeWebOrders.id });
   return { owner: o, id: r.id, totalMinor, priceTbc, lines };
 }
@@ -115,7 +117,7 @@ const orderStillThere = sql`exists (select 1 from bake_orders bo where bo.id = $
 
 export type WebOrderView = {
   id: string; status: string; payment: string; customer: string; house: string | null; location: string | null; due: string | null;
-  lines: BakeWebLine[]; totalMinor: number; priceTbc: boolean; currency: string; notes: string | null; createdAt: string; orderId: string | null;
+  lines: BakeWebLine[]; totalMinor: number; priceTbc: boolean; currency: string; notes: string | null; createdAt: string; orderId: string | null; pickup: boolean;
 };
 export type PaymentView = { id: string; amountMinor: number | null; sender: string | null; currency: string; text: string | null; createdAt: string;
   candidates: { orderId: string; reasons: MatchReason[]; customer: string; totalMinor: number }[] };
@@ -128,7 +130,7 @@ export async function webOrdersState(ownerId: string) {
     or(eq(bakeWebOrders.status, "pending"), and(eq(bakeWebOrders.status, "approved"), gte(bakeWebOrders.updatedAt, recent), orderStillThere)))).orderBy(desc(bakeWebOrders.createdAt)).limit(60);
   const orders: WebOrderView[] = rows.map((r) => ({
     id: r.id, status: r.status, payment: r.payment, customer: r.customer, house: dec(r.houseEnc), location: dec(r.locationEnc), due: r.due,
-    lines: r.lines, totalMinor: r.totalMinor, priceTbc: r.priceTbc, currency: r.currency, notes: r.notes, createdAt: r.createdAt.toISOString(), orderId: r.orderId,
+    lines: r.lines, totalMinor: r.totalMinor, priceTbc: r.priceTbc, currency: r.currency, notes: r.notes, createdAt: r.createdAt.toISOString(), orderId: r.orderId, pickup: r.pickup,
   }));
   const pays = await db.select().from(bakePayments).where(and(eq(bakePayments.ownerId, ownerId), eq(bakePayments.status, "new"))).orderBy(desc(bakePayments.createdAt)).limit(30);
   const open = await openOrders(ownerId);

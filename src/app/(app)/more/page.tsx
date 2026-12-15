@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/ui";
 import { type GlyphKind } from "@/components/Glyph";
 import { pageOwner, attentionCount, customSpacesState, dashboardState } from "@/server/queries";
+import { deliveryOwnerFor } from "@/server/bakem-delivery";
 import { isSpaceGlyph, spacesOrderOf, spacesPinsOf, bySavedOrder, BUILTIN_SPACES, builtinSpace, builtinGlyphOptions, spaceOverridesOf, SECTION_TINT, CUSTOM_TINT } from "@/lib/spaces";
 import { formatMoney } from "@/lib/money";
 import { relDays } from "@/lib/format";
@@ -44,10 +45,11 @@ async function SpacesPage({ focus }: { focus?: string }) {
   const groups: { title: string; items: Item[] }[] = [];
   // Sections for the edit form: built-in ones plus any the owner made up.
   const madeUp = [...new Set([...mine.map((c) => c.space.section), ...Object.values(spaceOverridesOf(o.settings)).map((x) => x.section).filter((x): x is string => !!x)])];
+  const delivers = !!(await deliveryOwnerFor(o));
   for (const base of BUILTIN_SPACES) {
     const sp = builtinSpace(base.href, o.settings)!;
     // Removed spaces don't show anywhere (their data and history stay).
-    if (sp.hidden) continue;
+    if (sp.hidden || (base.driverOnly && !delivers)) continue;
     const item: Item = { href: sp.href, label: sp.label, glyph: sp.glyph, d: sp.note ?? sp.d, edit: {
       op: "space.builtin.update", fixed: { href: sp.href }, fields: spaceFields(madeUp, builtinGlyphOptions(base)),
       initial: { name: sp.label, glyph: sp.glyph, section: sp.section, description: sp.note },

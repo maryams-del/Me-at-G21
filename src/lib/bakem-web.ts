@@ -163,7 +163,7 @@ export function whenText(due: string): string {
   return time ? `${d} at ${time}` : d;
 }
 
-export function acceptMessage(o: { customer: string; lines: { label: string; qty: number }[]; totalMinor: number; currency: string; payment: string; due?: string | null }): string {
+export function acceptMessage(o: { customer: string; lines: { label: string; qty: number }[]; totalMinor: number; currency: string; payment: string; due?: string | null; pickup?: boolean }): string {
   return [
     `Hi ${firstName(o.customer)}! 🍯`,
     "Your bakeᵐ order is confirmed:",
@@ -172,7 +172,7 @@ export function acceptMessage(o: { customer: string; lines: { label: string; qty
     `Total: ${formatMoney(o.totalMinor, o.currency)}`,
     "",
     o.payment === "paid" ? "We've received your payment – thank you!" : `You can pay by STC Pay to ${STC_NUMBER}`,
-    o.due ? `Your order will be delivered ${whenText(o.due)} promptly!` : null,
+    o.due ? (o.pickup ? `Your order will be ready for pickup ${whenText(o.due)}!` : `Your order will be delivered ${whenText(o.due)} promptly!`) : null,
     "",
     "Thank you for ordering with us 🤎",
   ].filter((x) => x !== null).join("\n");

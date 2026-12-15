@@ -43,7 +43,8 @@ function useSave() {
 
 export function OrderForm({ menu, currency, today, initial }: {
   menu: MenuItem[]; currency: string; today: string;
-  initial?: { id: string; onDate: string; customer: string | null; lines: { itemId: string | null; label: string; qty: number; unitMinor: number }[]; amountMinor: number; rawMessage: string | null; notes: string | null };
+  initial?: { id: string; onDate: string; customer: string | null; lines: { itemId: string | null; label: string; qty: number; unitMinor: number }[]; amountMinor: number; rawMessage: string | null; notes: string | null;
+    house?: string | null; location?: string | null; deliverOn?: string | null; deliverAt?: string | null; paid?: boolean; pickup?: boolean };
 }) {
   const { busy, error, run, close } = useSave();
   const [message, setMessage] = useState(initial?.rawMessage ?? "");
@@ -58,6 +59,12 @@ export function OrderForm({ menu, currency, today, initial }: {
   const initialDiffers = initial && initial.amountMinor !== initial.lines.reduce((a, l) => a + l.qty * l.unitMinor, 0);
   const [amount, setAmount] = useState(initialDiffers ? fromMinor(initial!.amountMinor, currency) : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [pickup, setPickup] = useState(!!initial?.pickup);
+  const [house, setHouse] = useState(initial?.house ?? "");
+  const [location, setLocation] = useState(initial?.location ?? "");
+  const [deliverOn, setDeliverOn] = useState(initial?.deliverOn ?? initial?.onDate ?? today);
+  const [deliverAt, setDeliverAt] = useState(initial?.deliverAt ?? "");
+  const [paid, setPaid] = useState(!!initial?.paid);
   const active = menu.filter((m) => m.active !== false);
   const options = [...active.map((m) => ({ value: m.id, label: itemLabel(m) })), { value: OFF_MENU, label: "Something else…" }];
 
@@ -82,6 +89,8 @@ export function OrderForm({ menu, currency, today, initial }: {
       onDate, customer: customer || null, currency,
       lines: lines.filter((l) => l.label.trim()).map((l) => ({ itemId: l.itemId, label: l.label.trim(), qty: Math.max(1, parseInt(l.qty, 10) || 1), unitPrice: cleanAmount(l.unitPrice) })),
       amount: amount ? cleanAmount(amount) : null, rawMessage: message || null, notes: notes || null,
+      pickup, house: pickup ? null : house || null, location: pickup ? null : location || null,
+      deliverOn: deliverAt ? deliverOn : null, deliverAt: deliverAt || null, ...(paid !== !!initial?.paid ? { paid } : {}),
     };
     return api(`/api/ops/bakem.order.${initial ? "update" : "create"}`, initial ? { ...body, id: initial.id } : body);
   });
@@ -140,6 +149,25 @@ export function OrderForm({ menu, currency, today, initial }: {
               <input className="input" inputMode="decimal" value={amount} placeholder={fromMinor(sum, currency)} onChange={(e) => setAmount(cleanAmount(e.target.value))} /></label>
             <label className="field"><span className="label">Note <span className="t-meta">(optional)</span></span><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
           </div>
+
+          <fieldset className="grid gap-3">
+            <legend className="label mb-1">Delivery</legend>
+            <div className="seg" role="radiogroup" aria-label="Pickup or delivery">
+              <button type="button" role="radio" aria-checked={!pickup} className={`btn btn-sm${!pickup ? " btn-primary" : ""}`} onClick={() => setPickup(false)}>Delivery</button>
+              <button type="button" role="radio" aria-checked={pickup} className={`btn btn-sm${pickup ? " btn-primary" : ""}`} onClick={() => setPickup(true)}>Pickup</button>
+            </div>
+            {!pickup && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="field"><span className="label">House no.</span><input className="input" value={house} onChange={(e) => setHouse(e.target.value)} /></label>
+                <label className="field"><span className="label">Location link</span><input className="input" inputMode="url" value={location} placeholder="Paste the map link they sent" onChange={(e) => setLocation(e.target.value)} /></label>
+              </div>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="field"><span className="label">{pickup ? "Pickup on" : "Deliver on"}</span><input className="input" type="date" value={deliverOn} onChange={(e) => setDeliverOn(e.target.value)} /></label>
+              <label className="field"><span className="label">{pickup ? "Pickup at" : "Deliver at"} <span className="t-meta">({pickup ? "optional" : "30-minute window"})</span></span><input className="input" type="time" step={1800} value={deliverAt} onChange={(e) => setDeliverAt(e.target.value)} /></label>
+            </div>
+            <label className="check"><input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} /> Already paid</label>
+          </fieldset>
 
           {error && <p role="alert" className="error">{error}</p>}
           <div className="form-foot">

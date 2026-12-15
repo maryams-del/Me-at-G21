@@ -10,7 +10,9 @@ import { fmtDate } from "@/lib/format";
 import { itemLabel } from "@/lib/bakem";
 import { OrderForm, PurchaseForm, PriceList, BakemTabs, CurrencyPicker } from "./BakemForms";
 import { RecipeCards, CostPricesForm } from "./BakemCosts";
-import { WebOrders, SmsSetup } from "./WebOrders";
+import { WebOrders, SmsSetup, DeliverySetup } from "./WebOrders";
+import { invitedAccounts, driverEmailOf, kitchenOf, decDelivery } from "@/server/bakem-delivery";
+import { instantToLocal } from "@/lib/time";
 import { webOrdersState, smsKey } from "@/server/bakem-web";
 import { env } from "@/lib/env";
 import { resolvePrices, itemCost, recipeCost, ACTIVE_RECIPES, INGREDIENTS, PRICE_LIST, NUTELLA_PER_PIECE_G, EXTRA_CHICKEN_G, EXTRA_SAUCE } from "@/lib/bakem-costs";
@@ -80,10 +82,12 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
             {s.orders.map((ord) => (
               <li key={ord.id} className="py-3">
                 <ItemRow name="this order"
-                  head={<><p className="font-semibold">{ord.customer || "Order"} <span className="t-meta font-normal">· {fmtDate(ord.onDate)}</span></p>
+                  head={<><p className="font-semibold">{ord.customer || "Order"} <span className="t-meta font-normal">· {fmtDate(ord.onDate)}{ord.pickup ? " · pickup" : ord.deliveredAt ? " · delivered" : ""}{ord.payment === "paid" ? " · paid" : ""}</span></p>
                     <p className="t-small text-ink-2">{ord.lines.map((l) => `${l.qty} × ${shortLabel(l.label)}`).join(", ")}</p></>}
                   aside={<span className="t-num">{formatMoney(ord.amountMinor, ord.currency)}</span>}
-                  edit={<OrderForm menu={menu} currency={ord.currency} today={today} initial={ord} />} />
+                  edit={<OrderForm menu={menu} currency={ord.currency} today={today} initial={{ ...ord, house: decDelivery(ord.houseEnc), location: decDelivery(ord.locationEnc),
+                    deliverOn: ord.dueAt ? instantToLocal(ord.dueAt, o.timezone).date : null, deliverAt: ord.dueAt ? instantToLocal(ord.dueAt, o.timezone).time : null,
+                    paid: ord.payment === "paid", pickup: ord.pickup }} />} />
               </li>
             ))}
           </ul>
@@ -210,6 +214,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
           </div>
         ) },
       ]} />
+      {isSiteOwner && <DeliverySetup driver={driverEmailOf(o.settings)} accounts={await invitedAccounts(o.settings)} kitchenSet={!!kitchenOf(o.settings)} />}
       {isSiteOwner && <SmsSetup url={`${env.origin}/api/bakem/stc`} keyValue={smsKey(o)} />}
     </>
   );

@@ -79,3 +79,36 @@ describe("bake^m website orders", () => {
     expect(smsKeyOk(o, "nope")).toBe(false);
   });
 });
+
+import { deliveriesState, deliveryAction } from "@/server/bakem-delivery";
+import { users } from "@/db/schema";
+describe("bake^m driver list", () => {
+  beforeEach(resetDb);
+  it("approved delivery orders appear for the driver in order; pickups don't; done and cash work", async () => {
+    const o = await makeOwner();
+    const driver = await makeOwner("hisham@example.com");
+    await getDb().update(users).set({ settings: { invitedEmails: ["hisham@example.com"] } }).where(eq(users.id, o.id));
+    const ok = async (n: string, i: unknown) => { const r = await runOp(o.id, "Asia/Riyadh", n, i); if (!r.ok) throw new Error(r.error); return r; };
+    await ok("bakem.driver.set", { email: "hisham@example.com" });
+    await ok("bakem.kitchen.set", { location: "24.80, 46.70" });
+    const [d] = await getDb().select().from(users).where(eq(users.id, driver.id));
+    expect(d.settings.spacesPins).toEqual(["/deliveries"]);
+    const far = await createWebOrder({ name: "Far", house: "9", geo: [24.87, 46.70], cart: [{ id: "garlic", name: "Garlic bread", qty: 1, unit: 35, sel: {} }] }, "1.1.1.1");
+    const near = await createWebOrder({ name: "Near", house: "2", geo: [24.805, 46.70], cart: [{ id: "garlic", name: "Garlic bread", qty: 1, unit: 35, sel: {} }] }, "1.1.1.1");
+    const pick = await createWebOrder({ name: "Pick", pickup: true, house: "5", geo: [24.81, 46.7], cart: [{ id: "garlic", name: "Garlic bread", qty: 1, unit: 35, sel: {} }] }, "1.1.1.1");
+    for (const w of [far, near, pick]) await ok("bakem.web.approve", { id: w.id });
+    // a hand-entered order with a pasted link
+    await ok("bakem.order.create", { onDate: new Date().toISOString().slice(0, 10), currency: "SAR", customer: "Mid", lines: [{ label: "x", qty: 1, unitPrice: "10" }], house: "7", location: "https://www.google.com/maps/@24.83,46.70,16z" });
+    const [owner] = await getDb().select().from(users).where(eq(users.id, o.id));
+    const st = await deliveriesState(owner, null);
+    expect(st.list.map((c) => c.house)).toEqual(["2", "7", "9"]);
+    expect(st.list[0]).toMatchObject({ payment: "unpaid", routable: true });
+    await deliveryAction(o.id, st.list[0].id, "cash");
+    await deliveryAction(o.id, st.list[0].id, "done");
+    const st2 = await deliveriesState(owner, null);
+    expect(st2.list.map((c) => c.house)).toEqual(["7", "9"]);
+    expect(st2.deliveredToday).toBe(1);
+    expect(st2.ordersEver).toBe(4);
+    expect((await webOrdersState(o.id)).orders.find((x) => x.customer === "Near")?.payment).toBe("paid");
+  });
+});

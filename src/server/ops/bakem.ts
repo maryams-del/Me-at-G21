@@ -1,10 +1,13 @@
 import { z } from "zod";
-import { and, eq, isNull, inArray } from "drizzle-orm";
+import { and, eq, isNull, inArray, sql } from "drizzle-orm";
 import { bakeMenuItems, bakePurchases, bakePurchaseFiles, bakeOrders, bakeWebOrders, users } from "@/db/schema";
 import { defineOp, zDate, zAmount, zCurrency, zId, zText, zOptText } from "./registry";
 import { audit, UserError, type Ctx } from "../audit";
 import { toMinor, formatMoney, decimalsFor } from "@/lib/money";
-import { dmy } from "@/lib/time";
+import { dmy, localToInstant } from "@/lib/time";
+import { encDelivery, normalizeLocation } from "../bakem-delivery";
+import { coordsFromText } from "@/lib/bakem-route";
+import { env } from "@/lib/env";
 import { STARTER_MENU, itemLabel } from "@/lib/bakem";
 import { PRICE_LIST, COST_KEYS } from "@/lib/bakem-costs";
 
@@ -172,6 +175,13 @@ const orderInput = z.object({
   amount: zAmount.optional().nullable(),
   rawMessage: zOptText(5000),
   notes: zOptText(),
+  /* Delivery, for the driver's list (all optional). */
+  house: zOptText(60),
+  location: zOptText(600),
+  deliverOn: zDate.optional().nullable(),
+  deliverAt: z.string().regex(/^\d{2}:\d{2}$/).optional().nullable().or(z.literal("")),
+  paid: z.boolean().optional(),
+  pickup: z.boolean().optional(),
 });
 
 async function orderValues(ctx: Ctx, i: z.infer<typeof orderInput>) {
@@ -182,7 +192,15 @@ async function orderValues(ctx: Ctx, i: z.infer<typeof orderInput>) {
   }
   const lines = i.lines.map((l) => ({ itemId: l.itemId ?? null, label: l.label, qty: l.qty, unitMinor: l.unitPrice ? toMinor(l.unitPrice, i.currency) : 0 }));
   const sum = lines.reduce((a, l) => a + l.qty * l.unitMinor, 0);
-  return { onDate: i.onDate, customer: i.customer, currency: i.currency, lines, amountMinor: i.amount ? toMinor(i.amount, i.currency) : sum, rawMessage: i.rawMessage, notes: i.notes };
+  const location = await normalizeLocation(i.location);
+  if (i.location?.trim() && !location) throw new UserError("Paste a map link (from Google Maps or WhatsApp's location)", "location");
+  const delivery = {
+    pickup: !!i.pickup,
+    houseEnc: i.pickup ? null : encDelivery(i.house), locationEnc: i.pickup ? null : encDelivery(location),
+    dueAt: i.deliverAt ? localToInstant(i.deliverOn ?? i.onDate, i.deliverAt, ctx.tz) : null,
+    ...(i.paid === undefined ? {} : { payment: i.paid ? "paid" : "unpaid" }),
+  };
+  return { onDate: i.onDate, customer: i.customer, currency: i.currency, lines, amountMinor: i.amount ? toMinor(i.amount, i.currency) : sum, rawMessage: i.rawMessage, notes: i.notes, ...delivery };
 }
 
 export const bakeOrderCreate = defineOp({
@@ -295,5 +313,48 @@ export const bakeCostsSet = defineOp({
     await ctx.tx.update(users).set({ settings: { ...u.settings, bakemPackPrices: next }, updatedAt: ctx.now }).where(eq(users.id, ctx.ownerId));
     await audit(ctx, "bakem", "edited", "bake_costs", null, "Updated ingredient prices");
     return { id: null, message: "Prices saved" };
+  },
+});
+
+/* ───────────── Deliveries: who drives, and where the kitchen is ───────────── */
+
+async function siteOwnerSettings(ctx: Ctx) {
+  const [u] = await ctx.tx.select({ email: users.email, settings: users.settings }).from(users).where(eq(users.id, ctx.ownerId));
+  if (!u || u.email.trim().toLowerCase() !== env.ownerEmail) throw new UserError("Only the bakery owner can do this");
+  return u.settings ?? {};
+}
+
+/** Choose the driver (one of the people you invited). His Spaces page gets Deliveries pinned first. */
+export const bakeDriverSet = defineOp({
+  name: "bakem.driver.set", module: "bakem", label: "Choose the delivery driver", aiAllowed: false,
+  schema: z.object({ email: z.string().trim().toLowerCase().email().nullable() }),
+  summarize: (i) => (i.email ? `Make ${i.email} the driver` : "No driver"),
+  async run(ctx, i) {
+    const settings = await siteOwnerSettings(ctx);
+    if (i.email) {
+      const invited = Array.isArray(settings.invitedEmails) ? (settings.invitedEmails as string[]).map((e) => e.toLowerCase()) : [];
+      if (!invited.includes(i.email)) throw new UserError("Pick someone you've invited");
+      const [d] = await ctx.tx.select({ id: users.id, settings: users.settings }).from(users).where(sql`lower(${users.email}) = ${i.email}`);
+      if (!d) throw new UserError("They haven't made their account yet");
+      const pins = Array.isArray(d.settings.spacesPins) ? (d.settings.spacesPins as string[]) : [];
+      await ctx.tx.update(users).set({ settings: { ...d.settings, spacesPins: ["/deliveries", ...pins.filter((h) => h !== "/deliveries")].slice(0, 3) }, updatedAt: ctx.now }).where(eq(users.id, d.id));
+    }
+    await ctx.tx.update(users).set({ settings: { ...settings, bakemDriverEmail: i.email }, updatedAt: ctx.now }).where(eq(users.id, ctx.ownerId));
+    await audit(ctx, "bakem", "edited", "bake_driver", null, i.email ? `Made ${i.email} the delivery driver` : "Removed the delivery driver");
+    return { id: null, message: i.email ? "Driver saved — Deliveries is on their home screen" : "Driver removed" };
+  },
+});
+
+/** Where deliveries start from: a map link, or the phone's location. */
+export const bakeKitchenSet = defineOp({
+  name: "bakem.kitchen.set", module: "bakem", label: "Set the kitchen location", aiAllowed: false,
+  schema: z.object({ location: z.string().trim().min(1).max(600) }),
+  summarize: () => "Set the kitchen location",
+  async run(ctx, i) {
+    const settings = await siteOwnerSettings(ctx);
+    const c = coordsFromText(i.location) ?? coordsFromText(await normalizeLocation(i.location));
+    if (!c) throw new UserError("Couldn't find a location in that. Paste a Google Maps link with a dropped pin, or use your current location.", "location");
+    await ctx.tx.update(users).set({ settings: { ...settings, bakemKitchen: c }, updatedAt: ctx.now }).where(eq(users.id, ctx.ownerId));
+    return { id: null, message: "Kitchen location saved" };
   },
 });

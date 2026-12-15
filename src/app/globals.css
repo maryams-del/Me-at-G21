@@ -787,6 +787,13 @@ body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; hei
 /* ───────── bake^m ───────── */
 .input-sm { min-height: 36px; padding: .3rem .7rem; width: auto; border-radius: 12px; font-size: .9rem; }
 .bk-web-wait { box-shadow: inset 3px 0 0 var(--rust, #A2452E); }
+.dl-card { position: relative; }
+.dl-next { box-shadow: inset 3px 0 0 var(--pine); }
+.dl-num { flex: none; width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; background: var(--field-bg); border: 1px solid var(--hair); }
+.dl-house { font-size: 1.45rem; font-weight: 700; line-height: 1.15; }
+.dl-map { display: inline-block; margin-top: .2rem; text-decoration: underline; text-underline-offset: 3px; }
+.dl-done { min-height: 48px; min-width: 76px; }
+.dl-late { color: var(--rust); font-weight: 600; }
 .bk-cand { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .75rem; border: 1px solid var(--hair); border-radius: 14px; }
 .bk-pay { box-shadow: inset 3px 0 0 var(--pine, #3D6B4F); }
 .bk-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }

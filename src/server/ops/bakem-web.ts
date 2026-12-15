@@ -38,7 +38,7 @@ export const bakeWebApprove = defineOp({
     const amountMinor = i.amount ? toMinor(i.amount, w.currency) : w.totalMinor;
     const [tz] = await ctx.tx.select({ tz: users.timezone }).from(users).where(eq(users.id, ctx.ownerId));
     const notes = [w.payment === "paid" ? "Paid by STC Pay" : w.payment === "cod" ? "Pays on delivery" : null].filter(Boolean).join(" · ") || null;
-    const [o] = await ctx.tx.insert(bakeOrders).values({ ownerId: ctx.ownerId, onDate: todayLocal(tz?.tz ?? ctx.tz), customer: w.customer, lines, amountMinor, currency: w.currency, rawMessage: "From the website", notes }).returning({ id: bakeOrders.id });
+    const [o] = await ctx.tx.insert(bakeOrders).values({ ownerId: ctx.ownerId, onDate: todayLocal(tz?.tz ?? ctx.tz), customer: w.customer, lines, amountMinor, currency: w.currency, rawMessage: "From the website", notes, houseEnc: w.houseEnc, locationEnc: w.locationEnc, dueAt: w.dueAt, payment: w.payment, pickup: w.pickup }).returning({ id: bakeOrders.id });
     await ctx.tx.update(bakeWebOrders).set({ status: "approved", orderId: o.id, totalMinor: amountMinor, priceTbc: false, updatedAt: ctx.now }).where(eq(bakeWebOrders.id, w.id));
     const msg = `Approved — ${formatMoney(amountMinor, w.currency)} from ${w.customer} added to revenue${added ? ` · ${added} new menu item${added === 1 ? "" : "s"}` : ""}`;
     await audit(ctx, "bakem", "created", "bake_order", o.id, msg);
@@ -67,6 +67,7 @@ export const bakeWebPayment = defineOp({
   async run(ctx, i) {
     const w = await loadWeb(ctx, i.id);
     await ctx.tx.update(bakeWebOrders).set({ payment: i.payment, paidAt: i.payment === "paid" ? ctx.now : null, updatedAt: ctx.now }).where(eq(bakeWebOrders.id, w.id));
+    if (w.orderId) await ctx.tx.update(bakeOrders).set({ payment: i.payment, ...(i.payment === "paid" ? {} : { cashAt: null }), updatedAt: ctx.now }).where(and(eq(bakeOrders.id, w.orderId), eq(bakeOrders.ownerId, ctx.ownerId)));
     if (i.paymentId) {
       const res = await ctx.tx.update(bakePayments).set({ status: "matched", webOrderId: w.id, updatedAt: ctx.now })
         .where(and(eq(bakePayments.id, i.paymentId), eq(bakePayments.ownerId, ctx.ownerId))).returning({ id: bakePayments.id });
