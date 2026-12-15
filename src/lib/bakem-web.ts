@@ -124,5 +124,5 @@ export function mapsLink(lat: number, lng: number) { return `https://maps.google
 export function driverMessage(o: { customer: string; house: string | null; location: string | null; totalMinor: number; currency: string; payment: string; priceTbc?: boolean }): string {
   const pay = o.payment === "paid" ? "✅ PAID – nothing to collect"
     : `💵 NEEDS TO PAY – collect ${formatMoney(o.totalMinor, o.currency)}${o.priceTbc ? " (+ items still to be priced)" : ""}`;
-  return [`🚗 bakeᵐ delivery – ${o.customer}`, `House no.: ${o.house || "—"}`, `Location: ${o.location || "ask the customer"}`, pay].join("\n");
+  return [`🚗 Delivery – ${o.customer}`, `House no.: ${o.house || "—"}`, `Location: ${o.location || "ask the customer"}`, pay].join("\n");
 }
