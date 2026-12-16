@@ -241,7 +241,7 @@ export const RECIPES: Recipe[] = [
       { title: "Dough", lines: [
         { label: "Warm water", original: "1¾ cups", used: 0, grams: "≈ 415 g (415 ml)", gramsN: 415 },
         { ing: "sugar", original: "2 tsp", used: 8, grams: "8 g", gramsN: 8 },
-        { ing: "yeast", original: "2¼ tsp", used: 7, grams: "7 g", gramsN: 7 },
+        { ing: "yeast", original: "2¼ tsp (1½ tsp)", used: 7, grams: "7 g (5 g)", gramsN: 7, note: "Brackets: if keeping some dough for 2 days" },
         { ing: "flour", original: "4 cups", used: 500, grams: "500 g", gramsN: 500 },
         { ing: "salt", original: "2 tsp", used: 12, grams: "≈ 12 g", gramsN: 12 },
       ] },
@@ -324,7 +324,8 @@ export const RECIPES: Recipe[] = [
           "Cover and leave somewhere warm for 1½–2 hours, until puffy. Then dimple, top and bake.",
           "Or chill the dough already in its oiled baking pan, covered tightly. Let a glass or ceramic pan come to room temperature before it goes in the hot oven, as it can crack.",
           "Baking smaller pieces at 220 °C: check a half from 18 minutes, a thin round from 15 and a loaf tin from 20. For a third as pizza, use about 3 tbsp of sauce and 70–80 g of mozzarella.",
-          "Use chilled dough within about 24 hours. If it puffs up a lot in the fridge, press it down.",
+          "Chilled dough is best within 24 hours, 48 at most. If it puffs up a lot in the fridge, press it down.",
+          "Keeping some for the day after tomorrow: use 1½ tsp (5 g) of yeast for the whole batch instead of 2¼ tsp (7 g). The first rise then takes about 1½–2 hours.",
           "To keep it longer, freeze the oiled dough in a sealed bag for up to a month. Thaw overnight in the fridge, then follow the steps for tomorrow.",
         ],
       },
