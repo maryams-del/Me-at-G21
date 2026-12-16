@@ -89,6 +89,24 @@ export function RecipeCards() {
             </details>
           )}
           {r.notes?.map((n) => <p key={n} className="t-meta mt-3">{n}</p>)}
+          {r.extras?.map((x) => (
+            <details key={x.title} className="mt-4 bk-details">
+              <summary className="t-h3">{x.title}</summary>
+              {x.intro && <p className="t-small text-ink-2 mt-2">{x.intro}</p>}
+              {x.lines && (
+                <div className="bk-recipe mt-2" role="table" aria-label={`${r.name}: ${x.title}`}>
+                  {x.lines.map((l, i) => (
+                    <div role="row" key={i} className="bk-recipe-row t-small">
+                      <span role="cell">{l.ing ? INGREDIENTS[l.ing].name : l.label}{l.note && <span className="t-meta block">{l.note}</span>}</span>
+                      <span role="cell">{l.original}</span>
+                      <span role="cell" className="t-num">{mult === 1 || l.gramsN === undefined ? l.grams : `≈ ${fmtG(l.gramsN * mult)} g`}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {x.steps && <ol className="t-small grid gap-1.5 list-decimal pl-5 mt-3">{x.steps.map((t) => <li key={t}>{t}</li>)}</ol>}
+            </details>
+          ))}
         </details>
       ))}
       <p className="t-meta">Grams for liquids and eggs are close estimates (1 cup = 240 ml, a large egg ≈ 50 g, milk ≈ 1.03 g/ml, oil ≈ 0.92 g/ml).</p>

@@ -88,7 +88,8 @@ export type RecipeLine = {
   note?: string;
 };
 export type Tangzhong = { flourG: number; milkMl: number; restFlourG: number; restMilkMl: number };
-export type Recipe = { /** Show a one-loaf table: every amount divided by this. */ oneLoaf?: number; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken" | "walnut" | "focaccia"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
+export type Recipe = { /** Show a one-loaf table: every amount divided by this. */ oneLoaf?: number; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken" | "walnut" | "focaccia"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[]; /** Optional dropdowns under the recipe (toppings, storing). Not part of the recipe's cost. */ extras?: RecipeExtra[] };
+export type RecipeExtra = { title: string; intro?: string; lines?: RecipeLine[]; steps?: string[] };
 
 export const NUTELLA_PER_PIECE_G = 15;
 /** Extra chicken option: about 80 g more mince per loaf (half as much again), plus a little more sauce and spice. */
@@ -259,6 +260,74 @@ export const RECIPES: Recipe[] = [
       "Second rise: covered, until doubled. The recipe says about 45 minutes; check from 30. Heat the oven to 220 °C (425 °F) in the meantime.",
       "Drizzle with the last of the oil, press oiled fingers right down to the pan to dimple it, and add the toppings.",
       "Bake 20–30 minutes until golden brown. Cool a little before slicing.",
+    ],
+    extras: [
+      {
+        title: "Make it pizza",
+        intro: "For the whole 9×13-inch pan. Dimple the dough, add these, then one of the fillings below, and bake straight away.",
+        lines: [
+          { label: "Olive oil, over the dough", original: "1 tbsp (instead of 2)", used: 0, grams: "≈ 14 g (15 ml)", gramsN: 14 },
+          { label: "Thick pizza sauce", original: "about ½ cup", used: 0, grams: "120–150 g", gramsN: 135 },
+          { ing: "mozzarella", original: "2–2½ cups, grated", used: 225, grams: "200–250 g", gramsN: 225, note: "Low-moisture, not the fresh kind in water" },
+          { ing: "parmesan", original: "2 tbsp, grated", used: 10, grams: "≈ 10 g", gramsN: 10 },
+          { label: "Dried oregano", original: "1 tsp", used: 0, grams: "≈ 1 g", gramsN: 1 },
+        ],
+        steps: [
+          "Spoon the sauce into the dimples instead of covering everything; too much makes the middle soggy.",
+          "Add the mozzarella, then the filling in a light layer. Finish with the Parmesan and oregano, and go easy on flaky salt.",
+          "Bake at 220 °C on a lower rack for 22–30 minutes, until the bottom is golden.",
+          "Crisper base: bake with only the sauce for 12–15 minutes, then add the cheese and filling for another 10–15.",
+        ],
+      },
+      {
+        title: "Cherry tomato filling",
+        intro: "For the whole pan.",
+        lines: [
+          { label: "Cherry tomatoes, halved", original: "about 1½ cups", used: 0, grams: "≈ 250 g", gramsN: 250 },
+          { ing: "garlic", original: "2 cloves, finely chopped", used: 0.05, grams: "≈ 6 g", gramsN: 6 },
+          { label: "Olive oil", original: "1 tbsp", used: 0, grams: "≈ 14 g (15 ml)", gramsN: 14 },
+          { ing: "salt", original: "¼ tsp", used: 1.5, grams: "≈ 1.5 g", gramsN: 1.5 },
+          { label: "Fresh basil", original: "a small handful", used: 0, grams: "≈ 10 g", gramsN: 10 },
+        ],
+        steps: [
+          "Salt the halved tomatoes, leave them cut side down on kitchen paper for 10 minutes, then pat dry so the bread doesn't get soggy.",
+          "Toss with the garlic and oil and press them into the dimples, cut side up.",
+          "Add the basil after baking, so it doesn't burn.",
+        ],
+      },
+      {
+        title: "Veggie filling",
+        intro: "For the whole pan.",
+        lines: [
+          { ing: "greenPepper", original: "½ cup, thinly sliced", used: 60, grams: "≈ 60 g (½ medium)", gramsN: 60 },
+          { ing: "onion", original: "½ cup, thinly sliced", used: 55, grams: "≈ 55 g (½ small)", gramsN: 55 },
+          { label: "Mushrooms, sliced", original: "1 cup", used: 0, grams: "≈ 70 g", gramsN: 70 },
+          { ing: "olives", original: "¼ cup, sliced", used: 35, grams: "≈ 35 g", gramsN: 35 },
+        ],
+        steps: [
+          "Fry the mushrooms in a dry pan until their water has gone, then let them cool.",
+          "Slice the pepper and onion thinly so they cook through, and drain the olives well.",
+          "Scatter everything over the cheese in a light layer.",
+        ],
+      },
+      {
+        title: "Storing dough overnight",
+        intro: "Bake some today and the rest tomorrow. Let all the dough do its first rise together, then divide it.",
+        lines: [
+          { label: "Half the dough", original: "8-inch (20 cm) square pan", used: 0, grams: "≈ 470 g each" },
+          { label: "A third of the dough", original: "9×5-inch loaf tin (thick) or 7–8 inch round (thinner)", used: 0, grams: "≈ 315 g each" },
+        ],
+        steps: [
+          "Today's piece: press it into its oiled pan, let it do the second rise (30–45 minutes), then dimple, top and bake.",
+          "Tomorrow's pieces: no second rise yet. Put each in its own oiled container with room to double, oil the top, cover tightly and refrigerate straight away.",
+          "Tomorrow: spread 1–2 tbsp of olive oil in the baking pan, tip in the cold dough and push it out with oiled fingers. If it springs back, rest it 15–20 minutes and push again.",
+          "Cover and leave somewhere warm for 1½–2 hours, until puffy. Then dimple, top and bake.",
+          "Or chill the dough already in its oiled baking pan, covered tightly. Let a glass or ceramic pan come to room temperature before it goes in the hot oven, as it can crack.",
+          "Baking smaller pieces at 220 °C: check a half from 18 minutes, a thin round from 15 and a loaf tin from 20. For a third as pizza, use about 3 tbsp of sauce and 70–80 g of mozzarella.",
+          "Use chilled dough within about 24 hours. If it puffs up a lot in the fridge, press it down.",
+          "To keep it longer, freeze the oiled dough in a sealed bag for up to a month. Thaw overnight in the fridge, then follow the steps for tomorrow.",
+        ],
+      },
     ],
   },
 ];
