@@ -6,6 +6,7 @@ import { askConfirmFor } from "@/components/ConfirmDialog";
 import { formatMoney } from "@/lib/money";
 import { driverMessage, acceptMessage, declineMessage, type MatchReason } from "@/lib/bakem-web";
 import type { WebOrderView, PaymentView } from "@/server/bakem-web";
+import type { QueueCard } from "@/server/bakem-delivery";
 
 function useOp() {
   const router = useRouter();
@@ -49,7 +50,7 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
   };
 
   return (
-    <section className="mb-8 grid gap-3" aria-label="Website orders">
+    <section className="grid gap-3 min-w-0" style={{ gridTemplateColumns: "minmax(0, 1fr)" }} aria-label="Website orders">
       {payments.map((p) => (
         <div key={p.id} className="panel p-4 bk-pay">
           <p className="font-semibold">{p.amountMinor !== null ? formatMoney(p.amountMinor, p.currency) : "Money"} received{p.sender ? <> from <span className="whitespace-nowrap">{p.sender}</span></> : ""} <span className="t-meta font-normal">· {ago(p.createdAt)}</span></p>
@@ -136,7 +137,7 @@ export function SmsSetup({ url, keyValue }: { url: string; keyValue: string }) {
   const { busy, run } = useOp();
   const copy = (v: string) => navigator.clipboard?.writeText(v).then(() => toast("Copied"), () => toast("Couldn't copy", "error"));
   return (
-    <details className="panel p-4 mt-6">
+    <details className="panel p-4" open>
       <summary className="font-semibold cursor-pointer">STC Pay → bake^m (iPhone Shortcut)</summary>
       <ol className="t-small text-ink-2 mt-3 grid gap-1.5 list-decimal pl-5">
         <li>Shortcuts app → Automation → + → <b>Message</b>. Sender: STC Pay. Message contains: (leave empty, or a word every STC Pay transfer text has). Choose <b>Run Immediately</b>.</li>
@@ -164,7 +165,7 @@ export function DeliverySetup({ driver, accounts, kitchenSet }: { driver: string
       () => toast("Location is off for this site. Paste a map link instead.", "error"), { enableHighAccuracy: true, timeout: 15000 });
   };
   return (
-    <details className="panel p-4 mt-6" open={!driver || !kitchenSet}>
+    <details className="panel p-4" open>
       <summary className="font-semibold cursor-pointer">Deliveries</summary>
       <p className="t-small text-ink-2 mt-2">Approved delivery orders go on the driver&apos;s Deliveries list, in the best order to drive them. Pickups don&apos;t.</p>
       <label className="field mt-3"><span className="label">Driver</span>
@@ -183,5 +184,52 @@ export function DeliverySetup({ driver, accounts, kitchenSet }: { driver: string
       </div>
       <a className="btn btn-sm mt-3 justify-self-start" href="/deliveries">Open the driver&apos;s list</a>
     </details>
+  );
+}
+
+/**
+ * Orders still to make and hand over, soonest first. Orders in the same delivery window sit side by side.
+ * Ready → Hisham's Done (deliveries) or Picked up (pickups) moves an order to History.
+ */
+export function OrderQueue({ groups }: { groups: { key: string; when: string | null; cards: QueueCard[] }[] }) {
+  const { busy, run } = useOp();
+  if (!groups.length) return <p className="panel p-5 t-small text-ink-2">Nothing due. Approved orders show up here, soonest first.</p>;
+  return (
+    <div className="grid gap-5 min-w-0" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+      {groups.map((g) => (
+        <section className="min-w-0" key={g.key} aria-label={g.when ?? "No time set"}>
+          <h3 className="t-label mb-2" style={{ color: "var(--ink-3)" }}>{g.when ?? "No time set"}{g.cards.length > 1 ? ` · ${g.cards.length} orders` : ""}</h3>
+          <div className="bk-qrow">
+            {g.cards.map((c) => {
+              const paid = c.payment === "paid";
+              return (
+                <article key={c.id} className={`panel p-4 bk-q${c.ready ? " bk-q-ready" : ""}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{c.customer || "Order"}</p>
+                      <p className="bk-q-house">{c.pickup ? "Pickup" : `House ${c.house || "—"}`}</p>
+                    </div>
+                    <span className={c.pickup ? "chip chip-mustard" : "chip chip-pine"}>{c.pickup ? "Pickup" : "Delivery"}</span>
+                  </div>
+                  <ul className="t-small mt-2 grid gap-0.5">{c.lines.map((l, k) => <li key={k}>{l.qty} × {l.label}</li>)}</ul>
+                  <p className="mt-2 t-small">{paid ? <><b>Paid</b>{c.cash ? " · cash collected" : ""}</> : <>To pay: <b className="t-num">{formatMoney(c.amountMinor, c.currency)}</b></>}</p>
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    {!c.ready && <button className="btn btn-sm btn-primary" disabled={!!busy} onClick={() => run(c.id, "bakem.order.ready", { id: c.id, ready: true })}>Ready</button>}
+                    {c.ready && !c.pickup && <span className="chip chip-fill self-center">Ready · waiting for Hisham</span>}
+                    {c.pickup && <button className={`btn btn-sm${c.ready ? " btn-primary" : ""}`} disabled={!!busy} onClick={() => run(c.id, "bakem.order.complete", { id: c.id, done: true })}>Picked up</button>}
+                    <span className="bk-paytog" role="group" aria-label="Payment">
+                      <button className={paid ? "on" : ""} aria-pressed={paid} disabled={!!busy} onClick={() => !paid && run(c.id, "bakem.order.payment", { id: c.id, payment: "paid" })}>Paid</button>
+                      <button className={!paid ? "on" : ""} aria-pressed={!paid} disabled={!!busy} onClick={() => paid && run(c.id, "bakem.order.payment", { id: c.id, payment: "cod" }, "Change this order to not paid?")}>Not paid</button>
+                    </span>
+                    {c.ready && !c.pickup && <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(c.id, "bakem.order.complete", { id: c.id, done: true }, "Mark as delivered? (Hisham normally does this.)")}>Delivered</button>}
+                    {c.ready && <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(c.id, "bakem.order.ready", { id: c.id, ready: false })}>Not ready</button>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }

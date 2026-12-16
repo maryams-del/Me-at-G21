@@ -974,6 +974,8 @@ export const bakeOrders = pgTable("bake_orders", {
   cashAt: timestamp("cash_at", { withTimezone: true }),
   /** Collected by the customer: never on the driver's list. */
   pickup: boolean("pickup").notNull().default(false),
+  /** The owner marked it packed and ready. */
+  readyAt: timestamp("ready_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),

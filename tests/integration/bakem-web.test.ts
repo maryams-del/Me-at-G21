@@ -39,7 +39,7 @@ describe("bake^m website orders", () => {
     const again = await runOp(o.id, "Asia/Riyadh", "bakem.web.approve", { id: w.id });
     expect(again.ok).toBe(false);
     st = await webOrdersState(o.id);
-    expect(st.orders[0]).toMatchObject({ status: "approved", payment: "paid" });
+    expect((await getDb().select().from(bakeWebOrders).where(eq(bakeWebOrders.id, w.id)))[0]).toMatchObject({ status: "approved", payment: "paid" });
     // two orders from the same person both arrive; deleting the approved one's bake^m order clears it from the list
     const w2 = await createWebOrder({ name: "Sara", house: "12B", geo: [21.6, 39.3], cart: [{ id: "garlic", name: "Garlic bread", qty: 1, unit: 35, sel: {} }] }, "1.2.3.4");
     const w3 = await createWebOrder({ name: "Sara", house: "12B", geo: [21.6, 39.3], cart: [{ id: "garlic", name: "Garlic bread", qty: 1, unit: 35, sel: {} }] }, "1.2.3.4");
@@ -109,6 +109,30 @@ describe("bake^m driver list", () => {
     expect(st2.list.map((c) => c.house)).toEqual(["7", "9"]);
     expect(st2.deliveredToday).toBe(1);
     expect(st2.ordersEver).toBe(4);
-    expect((await webOrdersState(o.id)).orders.find((x) => x.customer === "Near")?.payment).toBe("paid");
+    expect((await getDb().select().from(bakeWebOrders).where(eq(bakeWebOrders.id, near.id)))[0].payment).toBe("paid");
+  });
+});
+
+import { orderQueue } from "@/server/bakem-delivery";
+describe("bake^m Orders tab", () => {
+  beforeEach(resetDb);
+  it("lists due orders by window, same window together; ready, picked up and delivered move them to history", async () => {
+    const o = await makeOwner();
+    const ok = async (n: string, i: unknown) => { const r = await runOp(o.id, "Asia/Riyadh", n, i); if (!r.ok) throw new Error(r.error); return r; };
+    const g = (name: string, due: string, pickup = false) => createWebOrder({ name, house: "1", geo: [24.8, 46.7], due, pickup, cart: [{ id: "garlic", name: "Garlic bread", qty: 2, unit: 35, sel: {} }] }, "2.2.2.2");
+    const a = await g("A", "Tomorrow, between 8 and 8:30 pm"), b = await g("B", "Tomorrow, between 8 and 8:30 pm", true), c = await g("C", "Tomorrow, between 6 and 6:30 pm");
+    const ids: Record<string, string> = {};
+    for (const [k, w] of Object.entries({ A: a, B: b, C: c })) ids[k] = (await ok("bakem.web.approve", { id: w.id })).id!;
+    let q = await orderQueue(o);
+    expect(q.groups.map((x) => x.cards.map((y) => y.customer))).toEqual([["C"], ["A", "B"]]);
+    expect(q.groups[0].when).toBe("Tomorrow · 6:00–6:30 pm");
+    expect(q.groups[1].cards[0]).toMatchObject({ house: "1", pickup: false, amountMinor: 7000, lines: [{ qty: 2 }] });
+    await ok("bakem.order.ready", { id: ids.B, ready: true });
+    await ok("bakem.order.complete", { id: ids.B, done: true });
+    await deliveryAction(o.id, ids.C, "done");
+    await ok("bakem.order.payment", { id: ids.A, payment: "paid" });
+    q = await orderQueue(o);
+    expect(q.groups.flatMap((x) => x.cards.map((y) => [y.customer, y.payment]))).toEqual([["A", "paid"]]);
+    expect((await getDb().select().from(bakeWebOrders).where(eq(bakeWebOrders.id, a.id)))[0].payment).toBe("paid");
   });
 });

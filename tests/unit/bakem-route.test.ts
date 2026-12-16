@@ -37,3 +37,15 @@ describe("bake^m deliveries", () => {
     expect(planRoute(kitchen, now, [{ id: "c", at: far, dueAt: eight }, { id: "a", at: near, dueAt: eight }, { id: "b", at: mid, dueAt: eight }, { id: "x", at: null, dueAt: eight }])).toEqual(["a", "b", "c", "x"]);
   });
 });
+
+import { sitePrices } from "@/lib/bakem-site-prices";
+describe("prices from the website", () => {
+  it("reads the site's menu and honeycomb table", () => {
+    const js = `x;const HC={classic:[18,22,34,64],cheese:[21,27,44,83],nutella:[29,36,62,119]}, SI={};
+    const P=[{"id": "honeycomb", "name": "Honeycomb bread", "groups": []},{"id": "garlic", "name": "Garlic bread", "groups": [{"id": "cheese", "label": "Cheese", "options": [{"id": "plain", "label": "No cheese", "price": 35}, {"id": "cheese", "label": "With \\"cheese\\"", "price": 49}]}]}];y`;
+    const r = sitePrices(js);
+    expect(r.find((x) => x.variant === "Half & half · Round (20 pcs)")?.price).toBe(53);
+    expect(r.find((x) => x.product === "Garlic bread" && x.variant === "With cheese")?.price).toBe(49);
+    expect(r.length).toBe(26);
+  });
+});

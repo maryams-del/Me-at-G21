@@ -787,6 +787,19 @@ body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; hei
 /* ───────── bake^m ───────── */
 .input-sm { min-height: 36px; padding: .3rem .7rem; width: auto; border-radius: 12px; font-size: .9rem; }
 .bk-web-wait { box-shadow: inset 3px 0 0 var(--rust, #A2452E); }
+.bk-prod-sum { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; cursor: pointer; min-height: 40px; list-style: none; }
+.bk-prod-sum::-webkit-details-marker { display: none; }
+.bk-prod-sum::after { content: "▾"; color: var(--ink-3); margin-left: .25rem; transition: transform .2s; }
+.bk-prod[open] .bk-prod-sum::after { transform: rotate(180deg); }
+.bk-qrow { display: flex; gap: .75rem; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
+.bk-q { flex: 0 0 min(320px, 86%); scroll-snap-align: start; }
+.bk-qrow > .bk-q:only-child { flex-basis: min(420px, 100%); }
+.bk-paytog { display: inline-flex; border: 1px solid var(--hair); border-radius: 999px; padding: 2px; background: var(--field-bg); }
+.bk-paytog button { min-height: 34px; padding: 0 .8rem; border-radius: 999px; font: inherit; font-size: .85rem; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; }
+.bk-paytog button.on { background: var(--ink); color: var(--paper, #fff); font-weight: 600; }
+.bk-tabs { max-width: 100%; overflow-x: auto; }
+.bk-q-ready { box-shadow: inset 3px 0 0 var(--pine); }
+.bk-q-house { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
 .dl-card { position: relative; }
 .dl-next { box-shadow: inset 3px 0 0 var(--pine); }
 .dl-num { flex: none; width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; background: var(--field-bg); border: 1px solid var(--hair); }

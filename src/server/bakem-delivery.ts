@@ -53,7 +53,7 @@ export async function normalizeLocation(text: string | null | undefined): Promis
 
 export type DeliveryCard = {
   id: string; house: string | null; location: string | null; routable: boolean; window: string | null; late: boolean;
-  payment: string; cash: boolean; amountMinor: number; currency: string;
+  payment: string; cash: boolean; amountMinor: number; currency: string; ready: boolean;
 };
 
 /** Today's deliveries still to do, in the order to drive them, plus counts. `from` = where the driver is now, if his phone shared it. */
@@ -84,7 +84,7 @@ export async function deliveriesState(o: U & { timezone: string }, from: LatLng 
     return {
       id, house: decDelivery(r.houseEnc), location, routable: !!at,
       window: r.dueAt ? windowLabel(r.dueAt, tz) : null, late: !!r.dueAt && now.getTime() > r.dueAt.getTime() + 30 * 60000,
-      payment: r.payment, cash: !!r.cashAt, amountMinor: r.amountMinor, currency: r.currency,
+      payment: r.payment, cash: !!r.cashAt, amountMinor: r.amountMinor, currency: r.currency, ready: !!r.readyAt,
     };
   });
   const [{ n: deliveredToday }] = await db.select({ n: count() }).from(bakeOrders)
@@ -114,4 +114,38 @@ export async function invitedAccounts(settings: Record<string, unknown>) {
   if (!emails.length) return [];
   const rows = await getDb().select({ email: users.email }).from(users).where(sql`lower(${users.email}) in (${sql.join(emails.map((e) => sql`${e.toLowerCase()}`), sql`, `)})`);
   return rows.map((r) => r.email.toLowerCase());
+}
+
+export type QueueCard = {
+  id: string; customer: string | null; house: string | null; pickup: boolean; dueAt: string | null; when: string | null;
+  lines: { label: string; qty: number }[]; amountMinor: number; currency: string; payment: string; ready: boolean; cash: boolean;
+};
+
+/** Orders still to make and hand over: from yesterday on, not yet delivered or picked up, soonest first. */
+export async function orderQueue(o: { id: string; timezone: string }, now = new Date()) {
+  const tz = o.timezone || "Asia/Riyadh";
+  const local = DateTime.fromJSDate(now).setZone(tz);
+  const today = local.toISODate()!;
+  const since = local.startOf("day").minus({ days: 1 }).toJSDate();
+  const rows = await getDb().select().from(bakeOrders).where(and(eq(bakeOrders.ownerId, o.id), isNull(bakeOrders.deletedAt), isNull(bakeOrders.deliveredAt),
+    or(gte(bakeOrders.dueAt, since), and(isNull(bakeOrders.dueAt), sql`${bakeOrders.onDate} >= ${today}`))));
+  const dayName = (d: DateTime) => {
+    const diff = Math.round(d.startOf("day").diff(local.startOf("day"), "days").days);
+    return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : d.toFormat("ccc d LLL");
+  };
+  const cards: QueueCard[] = rows.map((r) => ({
+    id: r.id, customer: r.customer, house: decDelivery(r.houseEnc), pickup: r.pickup,
+    dueAt: r.dueAt?.toISOString() ?? null, when: r.dueAt ? `${dayName(DateTime.fromJSDate(r.dueAt).setZone(tz))} · ${windowLabel(r.dueAt, tz)}` : null,
+    lines: r.lines.map((l) => ({ label: l.label, qty: l.qty })), amountMinor: r.amountMinor, currency: r.currency,
+    payment: r.payment, ready: !!r.readyAt, cash: !!r.cashAt,
+  }));
+  cards.sort((a, b) => (a.dueAt ? Date.parse(a.dueAt) : Infinity) - (b.dueAt ? Date.parse(b.dueAt) : Infinity));
+  // Same window → one row of cards.
+  const groups: { key: string; when: string | null; cards: QueueCard[] }[] = [];
+  for (const c of cards) {
+    const key = c.dueAt ?? "none";
+    const g = groups.find((x) => x.key === key);
+    if (g) g.cards.push(c); else groups.push({ key, when: c.when, cards: [c] });
+  }
+  return { groups, ids: new Set(cards.map((c) => c.id)) };
 }

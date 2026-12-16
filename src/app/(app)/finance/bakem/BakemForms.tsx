@@ -285,11 +285,17 @@ export function PriceList({ menu, currency }: { menu: (MenuItem & { active: bool
   const dirty = menu.some((m) => (m.priceMinor ? fromMinor(m.priceMinor, currency) : "") !== prices[m.id]);
   const products = [...new Set(menu.map((m) => m.product))];
   return (
-    <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void run(() => api("/api/ops/bakem.menu.prices", { currency, prices: menu.map((m) => ({ id: m.id, price: prices[m.id] || null })) })); }}>
-      {products.map((p) => (
-        <div key={p} className="grid gap-1">
-          <h3 className="t-h3">{p}</h3>
-          <ul className="list">
+    <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void run(() => api("/api/ops/bakem.menu.prices", { currency, prices: menu.map((m) => ({ id: m.id, price: prices[m.id] || null })) })); }}>
+      {products.map((p) => {
+        const items = menu.filter((m) => m.product === p);
+        const priced = items.filter((m) => m.active && m.priceMinor).map((m) => m.priceMinor!);
+        return (
+        <details key={p} className="panel px-4 py-3 bk-prod">
+          <summary className="bk-prod-sum">
+            <span className="t-h3">{p}</span>
+            <span className="t-meta">{items.length > 1 ? `${items.length} options · ` : ""}{priced.length ? (items.length > 1 ? `from ${formatMoney(Math.min(...priced), currency)}` : formatMoney(priced[0], currency)) : "no price"}</span>
+          </summary>
+          <ul className="list mt-2">
             {menu.filter((m) => m.product === p).map((m) => (
               <li key={m.id} className="bk-price-row" style={{ opacity: m.active ? 1 : 0.5 }}>
                 <label htmlFor={`price-${m.id}`} className="t-small min-w-0">{m.variant ?? m.product}{!m.active && " (off the menu)"}</label>
@@ -297,8 +303,9 @@ export function PriceList({ menu, currency }: { menu: (MenuItem & { active: bool
               </li>
             ))}
           </ul>
-        </div>
-      ))}
+        </details>
+        );
+      })}
       {error && <p role="alert" className="error">{error}</p>}
       {dirty && <div className="flex justify-end"><button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save prices"}</button></div>}
     </form>
@@ -312,7 +319,7 @@ export function BakemTabs({ tabs, start }: { tabs: { key: string; label: string;
   // On a phone the tab row scrolls: keep the chosen tab in view.
   useEffect(() => { document.getElementById(`bt-${tab}`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tab]);
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5 min-w-0" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
       <div className="seg-tabs bk-tabs" role="tablist" aria-label="bake^m">
         {tabs.map((t) => (
           <button key={t.key} type="button" role="tab" id={`bt-${t.key}`} aria-selected={tab === t.key} aria-controls={`bp-${t.key}`} onClick={() => setTab(t.key)}>

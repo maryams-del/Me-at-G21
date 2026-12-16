@@ -73,7 +73,7 @@ export function DeliveriesClient() {
                 <div className="flex items-start gap-3">
                   <span className="dl-num" aria-hidden>{i + 1}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="dl-house">House {c.house || "—"}</p>
+                    <p className="dl-house">House {c.house || "—"} {c.ready ? <span className="chip chip-pine align-middle">Ready</span> : <span className="chip align-middle">Being packed</span>}</p>
                     {c.location
                       ? <a className="dl-map" href={c.location} target="_blank" rel="noopener">Open in Google Maps</a>
                       : <p className="t-meta">No location — ask the customer</p>}

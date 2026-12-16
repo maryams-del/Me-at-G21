@@ -7,6 +7,7 @@ import { toMinor, formatMoney, decimalsFor } from "@/lib/money";
 import { dmy, localToInstant } from "@/lib/time";
 import { encDelivery, normalizeLocation } from "../bakem-delivery";
 import { coordsFromText } from "@/lib/bakem-route";
+import { sitePrices } from "@/lib/bakem-site-prices";
 import { env } from "@/lib/env";
 import { STARTER_MENU, itemLabel } from "@/lib/bakem";
 import { PRICE_LIST, COST_KEYS } from "@/lib/bakem-costs";
@@ -356,5 +357,84 @@ export const bakeKitchenSet = defineOp({
     if (!c) throw new UserError("Couldn't find a location in that. Paste a Google Maps link with a dropped pin, or use your current location.", "location");
     await ctx.tx.update(users).set({ settings: { ...settings, bakemKitchen: c }, updatedAt: ctx.now }).where(eq(users.id, ctx.ownerId));
     return { id: null, message: "Kitchen location saved" };
+  },
+});
+
+/* ───────────── Today's orders: ready, picked up / delivered, paid ───────────── */
+
+async function setOnOrder(ctx: Ctx, id: string, set: Partial<typeof bakeOrders.$inferInsert>) {
+  const res = await ctx.tx.update(bakeOrders).set({ ...set, updatedAt: ctx.now })
+    .where(and(eq(bakeOrders.id, id), eq(bakeOrders.ownerId, ctx.ownerId), isNull(bakeOrders.deletedAt))).returning({ customer: bakeOrders.customer, pickup: bakeOrders.pickup });
+  if (!res.length) throw new UserError("Order not found");
+  return res[0];
+}
+
+export const bakeOrderReady = defineOp({
+  name: "bakem.order.ready", module: "bakem", label: "Mark an order ready", aiAllowed: false,
+  schema: z.object({ id: zId, ready: z.boolean() }),
+  summarize: (i) => (i.ready ? "Mark ready" : "Not ready"),
+  async run(ctx, i) {
+    const o = await setOnOrder(ctx, i.id, { readyAt: i.ready ? ctx.now : null });
+    return { id: i.id, message: i.ready ? `${o.customer ?? "Order"} is ready${o.pickup ? " for pickup" : " for Hisham"}` : "Marked not ready" };
+  },
+});
+
+/** Picked up (pickup) or delivered (by hand, if the driver didn't tick it): the order moves to History. */
+export const bakeOrderComplete = defineOp({
+  name: "bakem.order.complete", module: "bakem", label: "Complete an order", aiAllowed: false,
+  schema: z.object({ id: zId, done: z.boolean() }),
+  summarize: (i) => (i.done ? "Complete order" : "Reopen order"),
+  async run(ctx, i) {
+    const o = await setOnOrder(ctx, i.id, { deliveredAt: i.done ? ctx.now : null });
+    await audit(ctx, "bakem", "edited", "bake_order", i.id, i.done ? `${o.pickup ? "Picked up" : "Delivered"}: ${o.customer ?? "order"}` : `Reopened ${o.customer ?? "an order"}`);
+    return { id: i.id, message: i.done ? (o.pickup ? "Picked up — moved to History" : "Delivered — moved to History") : "Back in Orders" };
+  },
+});
+
+/** Paid / not paid on an order (mirrored onto the website order it came from). */
+export const bakeOrderPayment = defineOp({
+  name: "bakem.order.payment", module: "bakem", label: "Set an order's payment", aiAllowed: false,
+  schema: z.object({ id: zId, payment: z.enum(["paid", "cod", "unpaid"]) }),
+  summarize: (i) => `Mark ${i.payment}`,
+  async run(ctx, i) {
+    const o = await setOnOrder(ctx, i.id, { payment: i.payment, ...(i.payment === "paid" ? {} : { cashAt: null }) });
+    await ctx.tx.update(bakeWebOrders).set({ payment: i.payment, paidAt: i.payment === "paid" ? ctx.now : null, updatedAt: ctx.now })
+      .where(and(eq(bakeWebOrders.orderId, i.id), eq(bakeWebOrders.ownerId, ctx.ownerId)));
+    return { id: i.id, message: i.payment === "paid" ? `${o.customer ?? "Order"} marked paid` : `${o.customer ?? "Order"} needs to pay` };
+  },
+});
+
+/** Read every price off the bake^m website and copy it onto the menu here (adding items the menu doesn't have). */
+export const bakeMenuRefresh = defineOp({
+  name: "bakem.menu.refresh", module: "bakem", label: "Refresh prices from the website", aiAllowed: false,
+  schema: z.object({}),
+  summarize: () => "Refresh prices from the website",
+  async run(ctx) {
+    let js: string;
+    try {
+      const r = await fetch(`https://maryamayub.com/bakem/v2/phone.js?t=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      if (!r.ok) throw new Error(String(r.status));
+      js = await r.text();
+    } catch { throw new UserError("Couldn't reach the bake^m website. Try again in a minute."); }
+    let list;
+    try { list = sitePrices(js); } catch { throw new UserError("Couldn't read the prices on the website"); }
+    if (!list.length) throw new UserError("No prices found on the website");
+    const [u] = await ctx.tx.select({ settings: users.settings, cur: users.defaultCurrency }).from(users).where(eq(users.id, ctx.ownerId));
+    const cur = (u.settings.bakemCurrency as string | undefined) ?? u.cur;
+    const menu = await ctx.tx.select().from(bakeMenuItems).where(and(eq(bakeMenuItems.ownerId, ctx.ownerId), isNull(bakeMenuItems.deletedAt)));
+    const key = (p: string, v: string | null) => `${p}|${v ?? ""}`.toLowerCase();
+    let changed = 0, added = 0;
+    for (const x of list) {
+      const minor = toMinor(String(x.price), cur);
+      const m = menu.find((it) => key(it.product, it.variant) === key(x.product, x.variant));
+      if (m) {
+        if (m.priceMinor !== minor) { await ctx.tx.update(bakeMenuItems).set({ priceMinor: minor, updatedAt: ctx.now }).where(eq(bakeMenuItems.id, m.id)); changed++; }
+      } else {
+        await ctx.tx.insert(bakeMenuItems).values({ ownerId: ctx.ownerId, product: x.product, variant: x.variant, priceMinor: minor, active: true, sort: 1000 });
+        added++;
+      }
+    }
+    await audit(ctx, "bakem", "edited", "bake_menu", null, `Refreshed prices from the website: ${changed} changed, ${added} added`);
+    return { id: null, message: changed || added ? `Prices refreshed — ${changed} changed${added ? `, ${added} new item${added === 1 ? "" : "s"} added` : ""}` : "Already matches the website" };
   },
 });

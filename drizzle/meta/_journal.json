@@ -120,6 +120,13 @@
       "when": 1797379400000,
       "tag": "0016_bakem_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797379500000,
+      "tag": "0017_bakem_ready",
+      "breakpoints": true
     }
   ]
 }

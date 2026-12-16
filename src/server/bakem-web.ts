@@ -125,9 +125,8 @@ export type PaymentView = { id: string; amountMinor: number | null; sender: stri
 /** Website orders waiting for approval, plus approved ones from the last 3 days (to mark paid and send to the driver), and new payments. */
 export async function webOrdersState(ownerId: string) {
   const db = getDb();
-  const recent = new Date(Date.now() - 3 * 86_400_000);
   const rows = await db.select().from(bakeWebOrders).where(and(eq(bakeWebOrders.ownerId, ownerId), isNull(bakeWebOrders.deletedAt),
-    or(eq(bakeWebOrders.status, "pending"), and(eq(bakeWebOrders.status, "approved"), gte(bakeWebOrders.updatedAt, recent), orderStillThere)))).orderBy(desc(bakeWebOrders.createdAt)).limit(60);
+    eq(bakeWebOrders.status, "pending"))).orderBy(desc(bakeWebOrders.createdAt)).limit(60);
   const orders: WebOrderView[] = rows.map((r) => ({
     id: r.id, status: r.status, payment: r.payment, customer: r.customer, house: dec(r.houseEnc), location: dec(r.locationEnc), due: r.due,
     lines: r.lines, totalMinor: r.totalMinor, priceTbc: r.priceTbc, currency: r.currency, notes: r.notes, createdAt: r.createdAt.toISOString(), orderId: r.orderId, pickup: r.pickup,
