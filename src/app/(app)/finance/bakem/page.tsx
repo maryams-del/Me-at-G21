@@ -10,7 +10,7 @@ import { fmtDate } from "@/lib/format";
 import { itemLabel } from "@/lib/bakem";
 import { OrderForm, PurchaseForm, PriceList, BakemTabs, CurrencyPicker } from "./BakemForms";
 import { RecipeCards } from "./BakemCosts";
-import { WebOrders, SmsSetup, DeliverySetup, OrderQueue } from "./WebOrders";
+import { WebOrders, SmsSetup, DeliverySetup, OrderQueue, DmMessage } from "./WebOrders";
 import { invitedAccounts, driverEmailOf, kitchenOf, decDelivery, orderQueue } from "@/server/bakem-delivery";
 import { instantToLocal } from "@/lib/time";
 import { webOrdersState, smsKey } from "@/server/bakem-web";
@@ -148,10 +148,11 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
         ) },
         { key: "details", label: "Details", body: (
           <div className="grid gap-4">
+            <DmMessage />
             {isSiteOwner ? <>
               <DeliverySetup driver={driverEmailOf(o.settings)} accounts={await invitedAccounts(o.settings)} kitchenSet={!!kitchenOf(o.settings)} />
               <SmsSetup url={`${env.origin}/api/bakem/stc`} keyValue={smsKey(o)} />
-            </> : <Empty>Nothing to set up.</Empty>}
+            </> : null}
           </div>
         ) },
       ]} />

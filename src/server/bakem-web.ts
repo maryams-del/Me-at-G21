@@ -94,7 +94,9 @@ export async function ingestSms(ownerId: string, text: string) {
   const db = getDb();
   const p = parseStcSms(text);
   const [r] = await db.insert(bakePayments).values({ ownerId, amountMinor: p.amountMinor, sender: p.sender, textEnc: enc(text.slice(0, 2000)), currency: "SAR" }).returning();
-  const cands = matchCandidates({ sender: r.sender, amountMinor: r.amountMinor, at: r.createdAt }, await openOrders(ownerId), await loadPayers(ownerId));
+  const open = await openOrders(ownerId);
+  const cands = matchCandidates({ sender: r.sender, amountMinor: r.amountMinor, at: r.createdAt }, open, await loadPayers(ownerId))
+    .map((c) => ({ ...c, customer: open.find((x) => x.id === c.orderId)?.customer ?? "" }));
   return { payment: r, guess: cands[0] ? { orderId: cands[0].orderId, by: cands[0].reasons[0] } : null, candidates: cands };
 }
 
@@ -143,5 +145,16 @@ export async function webOrdersState(ownerId: string) {
   return { orders, payments };
 }
 
-export const webOrderPush = (customer: string, totalMinor: number, priceTbc: boolean) =>
-  ({ title: "New bakeᵐ order", body: `${customer} · ${formatMoney(totalMinor, "SAR")}${priceTbc ? " + TBC" : ""} — tap to approve`, url: "/finance/bakem", tag: "bakem-web" });
+/** Phone notification for a new website order: clearly an ORDER to confirm (payments get their own, below). */
+export const webOrderPush = (id: string, customer: string, totalMinor: number, priceTbc: boolean, pickup: boolean, due: string | null) => ({
+  title: "🛒 New order to confirm",
+  body: `${customer} · ${formatMoney(totalMinor, "SAR")}${priceTbc ? " + TBC" : ""} · ${pickup ? "Pickup" : "Delivery"}${due ? ` · ${due}` : ""}`,
+  url: "/finance/bakem?tab=orders", tag: `bakem-order-${id}`,
+});
+
+/** Phone notification for money received: clearly a PAYMENT, with the order it most likely pays for. */
+export const paymentPush = (id: string, amount: string, sender: string | null, matches: { customer: string }[]) => ({
+  title: `💰 Payment received · ${amount}`,
+  body: `From ${sender ?? "STC Pay"} — ${matches.length === 1 ? `matches ${matches[0].customer}'s order, tap to mark paid` : matches.length > 1 ? `${matches.length} orders match, tap to choose` : "no matching order yet"}`,
+  url: "/finance/bakem?tab=orders", tag: `bakem-pay-${id}`,
+});

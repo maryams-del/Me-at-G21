@@ -794,6 +794,7 @@ body::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; hei
 .bk-qrow { display: flex; gap: .75rem; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
 .bk-q { flex: 0 0 min(320px, 86%); scroll-snap-align: start; }
 .bk-qrow > .bk-q:only-child { flex-basis: min(420px, 100%); }
+.bk-dm { padding: .75rem .9rem; border-radius: 14px; background: var(--field-bg); border: 1px solid var(--hair); }
 .bk-paytog { display: inline-flex; border: 1px solid var(--hair); border-radius: 999px; padding: 2px; background: var(--field-bg); }
 .bk-paytog button { min-height: 34px; padding: 0 .8rem; border-radius: 999px; font: inherit; font-size: .85rem; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; }
 .bk-paytog button.on { background: var(--ink); color: var(--paper, #fff); font-weight: 600; }

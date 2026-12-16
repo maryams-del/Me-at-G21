@@ -233,3 +233,23 @@ export function OrderQueue({ groups }: { groups: { key: string; when: string | n
     </div>
   );
 }
+
+export const DM_MESSAGE = `Hi! Thank you so much for wanting to order 🤎
+To make sure nothing gets missed, please place your order through our menu: maryamayub.com/bakem
+You can pick your items, choose delivery or pickup and a time, and it comes straight to me. I'll confirm it here on WhatsApp as soon as I see it!`;
+
+/** Ready-made reply for people who order by message: copy, or share straight into WhatsApp. */
+export function DmMessage() {
+  const copy = () => navigator.clipboard?.writeText(DM_MESSAGE).then(() => toast("Copied — paste it in the chat"), () => toast("Couldn't copy", "error"));
+  return (
+    <div className="panel p-4">
+      <p className="font-semibold">Reply for orders sent by message</p>
+      <p className="t-small text-ink-2 mt-1">When someone orders in your DMs, send them this so they use the website.</p>
+      <p className="t-small mt-3 whitespace-pre-line bk-dm">{DM_MESSAGE}</p>
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button className="btn btn-sm btn-primary" onClick={copy}>Copy message</button>
+        <a className="btn btn-sm" href={`https://wa.me/?text=${encodeURIComponent(DM_MESSAGE)}`} target="_blank" rel="noopener">Send in WhatsApp</a>
+      </div>
+    </div>
+  );
+}

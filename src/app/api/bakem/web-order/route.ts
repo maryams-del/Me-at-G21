@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   if (p.data.website) return NextResponse.json({ ok: true }, { headers: cors }); // honeypot
   try {
     const r = await createWebOrder(p.data, ip);
-    await sendPushToOwner(r.owner.id, webOrderPush(p.data.name, r.totalMinor, r.priceTbc), `bakem-web:${r.id}`).catch(() => null);
+    await sendPushToOwner(r.owner.id, webOrderPush(r.id, p.data.name, r.totalMinor, r.priceTbc, !!p.data.pickup, p.data.due ?? null), `bakem-web:${r.id}`).catch(() => null);
     return NextResponse.json({ ok: true, ref: r.id.slice(0, 8) }, { headers: { ...cors, "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("[bakem-web] order failed", (e as Error).message);

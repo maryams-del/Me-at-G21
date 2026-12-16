@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { rateLimit } from "@/server/auth/core";
-import { siteOwner, smsKeyOk, ingestSms } from "@/server/bakem-web";
+import { siteOwner, smsKeyOk, ingestSms, paymentPush } from "@/server/bakem-web";
 import { sendPushToOwner } from "@/server/notify";
 import { formatMoney } from "@/lib/money";
 
@@ -26,6 +26,6 @@ export async function POST(req: Request) {
   if (!text) return NextResponse.json({ error: "No message text" }, { status: 400 });
   const { payment, guess, candidates } = await ingestSms(o.id, text);
   const amt = payment.amountMinor !== null ? formatMoney(payment.amountMinor, payment.currency) : "Money";
-  await sendPushToOwner(o.id, { title: `${amt} received`, body: `${payment.sender ?? "STC Pay"}${candidates.length > 1 ? ` — ${candidates.length} orders match, tap to choose` : guess ? " — tap to confirm the order" : " — no matching order yet"}`, url: "/finance/bakem", tag: "bakem-pay" }, `bakem-pay:${payment.id}`).catch(() => null);
+  await sendPushToOwner(o.id, paymentPush(payment.id, amt, payment.sender, candidates.map((c) => ({ customer: c.customer }))), `bakem-pay:${payment.id}`).catch(() => null);
   return NextResponse.json({ ok: true, amount: payment.amountMinor, sender: payment.sender, matched: !!guess });
 }
