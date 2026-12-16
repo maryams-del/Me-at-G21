@@ -135,7 +135,7 @@ export async function invitedAccounts(settings: Record<string, unknown>) {
 }
 
 export type QueueCard = {
-  id: string; customer: string | null; house: string | null; pickup: boolean; dueAt: string | null; when: string | null;
+  id: string; customer: string | null; phone: string | null; house: string | null; pickup: boolean; dueAt: string | null; when: string | null;
   lines: { label: string; qty: number }[]; amountMinor: number; currency: string; payment: string; ready: boolean; cash: boolean;
 };
 
@@ -152,7 +152,7 @@ export async function orderQueue(o: { id: string; timezone: string }, now = new 
     return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : d.toFormat("ccc d LLL");
   };
   const cards: QueueCard[] = rows.map((r) => ({
-    id: r.id, customer: r.customer, house: decDelivery(r.houseEnc), pickup: r.pickup,
+    id: r.id, customer: r.customer, phone: decDelivery(r.phoneEnc), house: decDelivery(r.houseEnc), pickup: r.pickup,
     dueAt: r.dueAt?.toISOString() ?? null, when: r.dueAt ? `${dayName(DateTime.fromJSDate(r.dueAt).setZone(tz))} · ${windowLabel(r.dueAt, tz)}` : null,
     lines: r.lines.map((l) => ({ label: l.label, qty: l.qty })), amountMinor: r.amountMinor, currency: r.currency,
     payment: r.payment, ready: !!r.readyAt, cash: !!r.cashAt,

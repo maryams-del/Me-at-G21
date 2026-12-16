@@ -964,6 +964,8 @@ export const bakeOrders = pgTable("bake_orders", {
   notes: text("notes"),
   /* Delivery (for the driver's list). House number and map link are encrypted. */
   houseEnc: text("house_enc"),
+  /** Customer's WhatsApp number (digits with country code), encrypted. */
+  phoneEnc: text("phone_enc"),
   locationEnc: text("location_enc"),
   /** Start of the 30-minute delivery window. */
   dueAt: timestamp("due_at", { withTimezone: true }),
@@ -997,6 +999,8 @@ export const bakeWebOrders = pgTable("bake_web_orders", {
   payment: text("payment").notNull().default("unpaid"),
   customer: text("customer").notNull(),
   houseEnc: text("house_enc"),
+  /** Customer's WhatsApp number (digits with country code), encrypted. */
+  phoneEnc: text("phone_enc"),
   locationEnc: text("location_enc"),
   /** When it should arrive, as the customer chose it ("Tomorrow, 11 am"). */
   due: text("due"),

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, toast } from "@/components/api";
+import { askConfirmFor } from "@/components/ConfirmDialog";
 import { formatMoney } from "@/lib/money";
 import type { DeliveryCard, UpcomingCard } from "@/server/bakem-delivery";
 
@@ -37,7 +38,7 @@ export function DeliveriesClient() {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", onShow); if (watch !== null) navigator.geolocation.clearWatch(watch); };
   }, [load]);
 
-  const act = async (c: DeliveryCard, action: "done" | "undone" | "cash" | "nocash") => {
+  const act = async (c: Pick<DeliveryCard, "id" | "house">, action: "done" | "undone" | "cash" | "nocash") => {
     setBusy(c.id);
     try {
       await api("/api/bakem/deliveries", { id: c.id, action });
@@ -60,7 +61,7 @@ export function DeliveriesClient() {
       {undo && (
         <div className="panel p-3 flex items-center justify-between gap-3">
           <span className="t-small">House {undo.house ?? "—"} marked done.</span>
-          <button className="btn btn-sm btn-ghost" onClick={() => act({ id: undo.id } as DeliveryCard, "undone")}>Undo</button>
+          <button className="btn btn-sm btn-ghost" onClick={() => act(undo, "undone")}>Undo</button>
         </div>
       )}
 
@@ -98,12 +99,20 @@ export function DeliveriesClient() {
           <ul className="grid gap-3">
             {s.upcoming.map((c) => (
               <li key={c.id} className="panel p-4">
-                <p className="t-small font-semibold">{c.day}{c.window ? ` · ${c.window}` : ""}</p>
-                <p className="dl-house">House {c.house || "—"}</p>
-                {c.location
-                  ? <a className="dl-map" href={c.location} target="_blank" rel="noopener">Open in Google Maps</a>
-                  : <p className="t-meta">No location — ask the customer</p>}
-                <p className="mt-2">{c.payment === "paid" ? <span className="chip chip-pine">Paid</span> : <span className="chip chip-rust">Collect {formatMoney(c.amountMinor, c.currency)}</span>}</p>
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="t-small font-semibold">{c.day}{c.window ? ` · ${c.window}` : ""}</p>
+                    <p className="dl-house">House {c.house || "—"}</p>
+                    {c.location
+                      ? <a className="dl-map" href={c.location} target="_blank" rel="noopener">Open in Google Maps</a>
+                      : <p className="t-meta">No location — ask the customer</p>}
+                    <p className="mt-2">{c.payment === "paid" ? <span className="chip chip-pine">Paid</span> : <span className="chip chip-rust">Collect {formatMoney(c.amountMinor, c.currency)}</span>}</p>
+                  </div>
+                  <button className="btn dl-done" disabled={busy === c.id} onClick={async () => {
+                    if (await askConfirmFor(`This order is due ${c.day === "Tomorrow" ? "tomorrow" : c.day}. Already delivered to house ${c.house || "—"}?`)) act(c, "done");
+                  }}>Done</button>
+                </div>
+                {c.payment !== "paid" && <button className="btn btn-sm mt-3" disabled={busy === c.id} onClick={() => act(c, "cash")}>Cash collected</button>}
               </li>
             ))}
           </ul>

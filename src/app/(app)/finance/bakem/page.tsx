@@ -75,7 +75,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
         { key: "orders", label: "Orders", count: web.orders.length + web.payments.length || undefined, body: (
           <div className="grid gap-6 min-w-0" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
             {(web.orders.length > 0 || web.payments.length > 0) && <div className="min-w-0"><h3 className="t-h3 mb-2">New</h3><WebOrders orders={web.orders} payments={web.payments} templates={templates} /></div>}
-            <div className="min-w-0"><h3 className="t-h3 mb-2">Due</h3><OrderQueue groups={queue.groups} /></div>
+            <div className="min-w-0"><h3 className="t-h3 mb-2">Due</h3><OrderQueue groups={queue.groups} templates={templates} /></div>
           </div>
         ) },
         { key: "history", label: "History", body: history.length === 0 ? <Empty>Finished orders land here.</Empty> : (

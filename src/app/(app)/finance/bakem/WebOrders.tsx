@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { api, toast } from "@/components/api";
 import { askConfirmFor } from "@/components/ConfirmDialog";
 import { formatMoney } from "@/lib/money";
-import { acceptMessage, declineMessage, fill, MESSAGE_KEYS, MESSAGE_INFO, DEFAULT_MESSAGES, type MatchReason, type MessageTemplates, type MessageKey } from "@/lib/bakem-web";
+import { acceptMessage, declineMessage, waLink, fill, MESSAGE_KEYS, MESSAGE_INFO, DEFAULT_MESSAGES, type MatchReason, type MessageTemplates, type MessageKey } from "@/lib/bakem-web";
 import type { WebOrderView, PaymentView } from "@/server/bakem-web";
 import type { QueueCard } from "@/server/bakem-delivery";
 
@@ -27,7 +27,7 @@ const ago = (iso: string) => {
 };
 
 const REASON: Record<MatchReason, string> = { payer: "Matches previously paid account", name: "Name matches", amount: "Amount matches" };
-const openWhatsApp = (text: string) => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+const openWhatsApp = (text: string, phone: string | null) => window.open(waLink(phone, text), "_blank", "noopener");
 
 export function WebOrders({ orders, payments, templates }: { orders: WebOrderView[]; payments: PaymentView[]; templates: MessageTemplates }) {
   const { busy, run } = useOp();
@@ -40,12 +40,12 @@ export function WebOrders({ orders, payments, templates }: { orders: WebOrderVie
   // WhatsApp opens straight from the tap (phones block it after a wait); the save runs alongside.
   const approve = (o: WebOrderView) => {
     const final = o.priceTbc && amounts[o.id] ? Math.round(Number(amounts[o.id]) * 100) : o.totalMinor;
-    openWhatsApp(acceptMessage({ ...o, totalMinor: final }, templates));
+    openWhatsApp(acceptMessage({ ...o, totalMinor: final }, templates), o.phone);
     run(o.id, "bakem.web.approve", { id: o.id, amount: amounts[o.id] || null });
   };
   const decline = (o: WebOrderView) => {
     setDeclining(null);
-    openWhatsApp(declineMessage(o, templates));
+    openWhatsApp(declineMessage(o, templates), o.phone);
     run(o.id, "bakem.web.reject", { id: o.id });
   };
 
@@ -190,8 +190,15 @@ export function DeliverySetup({ driver, accounts, kitchenSet }: { driver: string
  * Orders still to make and hand over, soonest first. Orders in the same delivery window sit side by side.
  * Ready → Hisham's Done (deliveries) or Picked up (pickups) moves an order to History.
  */
-export function OrderQueue({ groups }: { groups: { key: string; when: string | null; cards: QueueCard[] }[] }) {
+export function OrderQueue({ groups, templates }: { groups: { key: string; when: string | null; cards: QueueCard[] }[]; templates: MessageTemplates }) {
   const { busy, run } = useOp();
+  // Which card has its Edit choices open, and whether she's confirming a decline.
+  const [edit, setEdit] = useState<{ id: string; step: "choose" | "decline" } | null>(null);
+  const decline = (c: QueueCard) => {
+    setEdit(null);
+    openWhatsApp(declineMessage({ customer: c.customer || "there", totalMinor: c.amountMinor, currency: c.currency, payment: c.payment }, templates), c.phone);
+    run(c.id, "bakem.order.decline", { id: c.id });
+  };
   if (!groups.length) return <p className="panel p-5 t-small text-ink-2">Nothing due. Approved orders show up here, soonest first.</p>;
   return (
     <div className="grid gap-5 min-w-0" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
@@ -222,7 +229,24 @@ export function OrderQueue({ groups }: { groups: { key: string; when: string | n
                     </span>
                     {c.ready && !c.pickup && <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(c.id, "bakem.order.complete", { id: c.id, done: true }, "Mark as delivered? (Hisham normally does this.)")}>Delivered</button>}
                     {c.ready && <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(c.id, "bakem.order.ready", { id: c.id, ready: false })}>Not ready</button>}
+                    <button className="btn btn-sm btn-ghost" aria-expanded={edit?.id === c.id} disabled={!!busy} onClick={() => setEdit(edit?.id === c.id ? null : { id: c.id, step: "choose" })}>{edit?.id === c.id ? "Close" : "Edit"}</button>
                   </div>
+                  {edit?.id === c.id && (
+                    <div className="rule-t mt-3 pt-3 flex flex-wrap gap-2 items-center">
+                      {edit.step === "choose" ? (
+                        <>
+                          <button className="btn btn-sm" disabled={!!busy} onClick={() => setEdit({ id: c.id, step: "decline" })}>Decline order</button>
+                          <button className="btn btn-sm btn-danger" disabled={!!busy} onClick={() => run(c.id, "bakem.order.delete", { id: c.id }, `Delete ${c.customer ? `${c.customer}'s` : "this"} order? It leaves your earnings${c.pickup ? "" : " and Hisham's list"}. The customer isn't messaged.`)}>Delete order</button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="t-small w-full">Decline {c.customer ? `${c.customer}'s` : "this"} order and message them?{paid ? " They've paid, so the message mentions a refund." : ""}</span>
+                          <button className="btn btn-sm btn-danger" disabled={!!busy} onClick={() => decline(c)}>Decline</button>
+                          <button className="btn btn-sm btn-ghost" onClick={() => setEdit(null)}>Cancel</button>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </article>
               );
             })}

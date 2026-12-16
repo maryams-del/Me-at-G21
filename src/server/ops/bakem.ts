@@ -247,6 +247,21 @@ export const bakeOrderDelete = defineOp({
   },
 });
 
+/** Decline an order after approving it: it leaves Orders, revenue and the driver's list, and the website order is marked rejected. */
+export const bakeOrderDecline = defineOp({
+  name: "bakem.order.decline", module: "bakem", label: "Decline an approved order", aiAllowed: false,
+  schema: z.object({ id: zId }),
+  summarize: () => "Decline an approved order",
+  async run(ctx, i) {
+    const res = await ctx.tx.update(bakeOrders).set({ deletedAt: ctx.now, updatedAt: ctx.now })
+      .where(and(eq(bakeOrders.id, i.id), eq(bakeOrders.ownerId, ctx.ownerId), isNull(bakeOrders.deletedAt), isNull(bakeOrders.deliveredAt))).returning({ customer: bakeOrders.customer });
+    if (!res.length) throw new UserError("This order was already delivered or removed");
+    await ctx.tx.update(bakeWebOrders).set({ status: "rejected", updatedAt: ctx.now }).where(and(eq(bakeWebOrders.orderId, i.id), eq(bakeWebOrders.ownerId, ctx.ownerId)));
+    await audit(ctx, "bakem", "deleted", "bake_order", i.id, `Declined ${res[0].customer ?? "an order"}${res[0].customer ? "'s order" : ""} after approving it`);
+    return { id: i.id, message: "Order declined" };
+  },
+});
+
 /* ───────────── Currency (bake^m's own, separate from the account default) ───────────── */
 
 export const bakeCurrencySet = defineOp({

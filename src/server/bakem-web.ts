@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { users, bakeWebOrders, bakePayments, bakeOrders, bakeMenuItems, bakePayers, type BakeWebLine } from "@/db/schema";
 import { env } from "@/lib/env";
 import { encryptField, decryptField, safeEqual } from "@/lib/crypto";
-import { siteItemToMenu, siteLineLabel, parseStcSms, matchCandidates, mapsLink, type MatchReason, type PayerLink } from "@/lib/bakem-web";
+import { siteItemToMenu, siteLineLabel, parseStcSms, matchCandidates, mapsLink, waNumber, type MatchReason, type PayerLink } from "@/lib/bakem-web";
 import { formatMoney } from "@/lib/money";
 import { parseDue } from "@/lib/bakem-route";
 
@@ -33,6 +33,7 @@ export const ipHash = (ip: string) => createHash("sha256").update(`${env.pepper}
 export const webOrderInput = z.object({
   name: z.string().trim().min(1).max(80),
   house: z.string().trim().max(60).optional().nullable(),
+  phone: z.string().trim().max(30).optional().nullable(),
   geo: z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]).optional().nullable(),
   due: z.string().trim().max(80).optional().nullable(),
   notes: z.string().trim().max(600).optional().nullable(),
@@ -55,7 +56,7 @@ export async function createWebOrder(input: z.infer<typeof webOrderInput>, ip: s
   const priceTbc = input.cart.some((c) => c.unit == null);
   const totalMinor = lines.reduce((a, l) => a + l.qty * l.unitMinor, 0);
   const [r] = await getDb().insert(bakeWebOrders).values({
-    ownerId: o.id, customer: input.name, pickup: !!input.pickup, houseEnc: input.pickup ? null : enc(input.house), locationEnc: input.pickup ? null : enc(input.geo ? mapsLink(input.geo[0], input.geo[1]) : null),
+    ownerId: o.id, customer: input.name, phoneEnc: enc(waNumber(input.phone)), pickup: !!input.pickup, houseEnc: input.pickup ? null : enc(input.house), locationEnc: input.pickup ? null : enc(input.geo ? mapsLink(input.geo[0], input.geo[1]) : null),
     due: input.due ?? null, dueAt: parseDue(input.due, new Date(), o.timezone || "Asia/Riyadh"), lines, totalMinor, priceTbc, currency: "SAR", notes: input.notes || null, ipHash: ipHash(ip),
   }).returning({ id: bakeWebOrders.id });
   return { owner: o, id: r.id, totalMinor, priceTbc, lines };
@@ -118,7 +119,7 @@ const orderStillThere = sql`exists (select 1 from bake_orders bo where bo.id = $
 /* ───────────── What the bake^m page shows ───────────── */
 
 export type WebOrderView = {
-  id: string; status: string; payment: string; customer: string; house: string | null; location: string | null; due: string | null;
+  id: string; status: string; payment: string; customer: string; phone: string | null; house: string | null; location: string | null; due: string | null;
   lines: BakeWebLine[]; totalMinor: number; priceTbc: boolean; currency: string; notes: string | null; createdAt: string; orderId: string | null; pickup: boolean;
 };
 export type PaymentView = { id: string; amountMinor: number | null; sender: string | null; currency: string; text: string | null; createdAt: string;
@@ -130,7 +131,7 @@ export async function webOrdersState(ownerId: string) {
   const rows = await db.select().from(bakeWebOrders).where(and(eq(bakeWebOrders.ownerId, ownerId), isNull(bakeWebOrders.deletedAt),
     eq(bakeWebOrders.status, "pending"))).orderBy(desc(bakeWebOrders.createdAt)).limit(60);
   const orders: WebOrderView[] = rows.map((r) => ({
-    id: r.id, status: r.status, payment: r.payment, customer: r.customer, house: dec(r.houseEnc), location: dec(r.locationEnc), due: r.due,
+    id: r.id, status: r.status, payment: r.payment, customer: r.customer, phone: dec(r.phoneEnc), house: dec(r.houseEnc), location: dec(r.locationEnc), due: r.due,
     lines: r.lines, totalMinor: r.totalMinor, priceTbc: r.priceTbc, currency: r.currency, notes: r.notes, createdAt: r.createdAt.toISOString(), orderId: r.orderId, pickup: r.pickup,
   }));
   const pays = await db.select().from(bakePayments).where(and(eq(bakePayments.ownerId, ownerId), eq(bakePayments.status, "new"))).orderBy(desc(bakePayments.createdAt)).limit(30);

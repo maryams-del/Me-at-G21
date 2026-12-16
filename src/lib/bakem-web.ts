@@ -245,6 +245,22 @@ export function declineMessage(o: { customer: string; totalMinor: number; curren
   return fill(t.decline, { name: firstName(o.customer), total, refund: o.payment === "paid" ? fill(t.decline_refund, { total }) : "" });
 }
 
+/** A phone number as wa.me wants it (digits with country code). Local Saudi numbers (05…) get 966; others need their country code. Null if it can't be one. */
+export function waNumber(raw: string | null | undefined): string | null {
+  const t = (raw ?? "").replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).trim();
+  let d = t.replace(/\D/g, "");
+  const intl = t.startsWith("+") || d.startsWith("00");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (/^05\d{8}$/.test(d)) d = `966${d.slice(1)}`;
+  else if (!intl && /^5\d{8}$/.test(d)) d = `966${d}`;
+  d = d.replace(/^9660(?=5\d{8}$)/, "966");
+  if (d.startsWith("966")) return /^9665\d{8}$/.test(d) ? d : null;
+  return intl && /^[1-9]\d{7,14}$/.test(d) ? d : null;
+}
+
+/** WhatsApp with the message ready: straight into the customer's chat when we have their number, otherwise she picks the chat. */
+export const waLink = (phone: string | null | undefined, text: string) => `https://wa.me/${phone ?? ""}?text=${encodeURIComponent(text)}`;
+
 /* ───────────── Message for the driver's WhatsApp group ───────────── */
 
 export function mapsLink(lat: number, lng: number) { return `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`; }

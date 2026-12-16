@@ -176,3 +176,49 @@ describe("deliveries for later days", () => {
     expect(next.upcoming).toHaveLength(0);
   });
 });
+
+describe("declining or deleting an approved order", () => {
+  beforeEach(resetDb);
+  it("takes it out of Orders, revenue and the driver's list", async () => {
+    const o = await makeOwner();
+    const [u] = await getDb().select().from(users).where(eq(users.id, o.id));
+    const owner = { id: o.id, email: u.email, settings: u.settings as Record<string, unknown>, timezone: "Asia/Riyadh" };
+    const ok = async (n: string, i: unknown) => { const r = await runOp(o.id, "Asia/Riyadh", n, i); if (!r.ok) throw new Error(r.error); return r; };
+    const make = async (name: string) => {
+      const w = await createWebOrder({ name, house: "1", geo: [24.8, 46.7], due: "Tomorrow, between 8 and 8:30 pm", cart: [{ id: "platter", name: "Pilot", qty: 1, unit: 35, sel: {} }] }, "3.3.3.3");
+      return { web: w.id, order: (await ok("bakem.web.approve", { id: w.id })).id! };
+    };
+    const a = await make("A"), b = await make("B"), c = await make("C");
+    expect((await bakemState(o)).earned).toBe(10500);
+    await ok("bakem.order.decline", { id: a.order });
+    await ok("bakem.order.delete", { id: b.order });
+    expect((await bakemState(o)).earned).toBe(3500);
+    expect((await orderQueue(o)).groups.flatMap((g) => g.cards.map((x) => x.customer))).toEqual(["C"]);
+    expect((await deliveriesState(owner, null)).upcoming.map((x) => x.id)).toEqual([c.order]);
+    expect((await getDb().select().from(bakeWebOrders).where(eq(bakeWebOrders.id, a.web)))[0].status).toBe("rejected");
+    expect((await runOp(o.id, "Asia/Riyadh", "bakem.order.decline", { id: a.order })).ok).toBe(false);
+    await deliveryAction(o.id, c.order, "done");
+    expect((await runOp(o.id, "Asia/Riyadh", "bakem.order.decline", { id: c.order })).ok).toBe(false); // already delivered
+  });
+});
+
+import { waNumber, waLink } from "@/lib/bakem-web";
+describe("customer's WhatsApp number", () => {
+  beforeEach(resetDb);
+  it("understands how people type numbers", () => {
+    for (const n of ["0501234567", "501234567", "+966 50 123 4567", "00966501234567", "966501234567", "+966 0501234567", "٠٥٠١٢٣٤٥٦٧"]) expect(waNumber(n)).toBe("966501234567");
+    expect(waNumber("+92 300 1234567")).toBe("923001234567");
+    for (const n of ["", null, "12345", "050123", "03001234567", "+966 11 123"]) expect(waNumber(n)).toBeNull();
+    expect(waLink("966501234567", "hi there")).toBe("https://wa.me/966501234567?text=hi%20there");
+    expect(waLink(null, "hi")).toBe("https://wa.me/?text=hi");
+  });
+  it("follows the order from the site into Orders, stored encrypted", async () => {
+    const o = await makeOwner();
+    const w = await createWebOrder({ name: "Sara", phone: "050 123 4567", pickup: true, due: "Tomorrow, between 8 and 8:30 pm", cart: [{ id: "platter", name: "Pilot", qty: 1, unit: 35, sel: {} }] }, "4.4.4.4");
+    expect((await webOrdersState(o.id)).orders[0].phone).toBe("966501234567");
+    expect((await getDb().select().from(bakeWebOrders))[0].phoneEnc).not.toContain("501234567");
+    const r = await runOp(o.id, "Asia/Riyadh", "bakem.web.approve", { id: w.id });
+    expect(r.ok).toBe(true);
+    expect((await orderQueue(o)).groups[0].cards[0].phone).toBe("966501234567");
+  });
+});
