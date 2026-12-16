@@ -56,6 +56,24 @@ export type DeliveryCard = {
   payment: string; cash: boolean; amountMinor: number; currency: string; ready: boolean;
 };
 
+/** An approved delivery for a later day: shown so the driver can plan, but not part of today's route. */
+export type UpcomingCard = { id: string; day: string; house: string | null; location: string | null; window: string | null; payment: string; amountMinor: number; currency: string };
+
+/** Approved deliveries after today, soonest first. */
+export async function upcomingDeliveries(o: { id: string; timezone: string }, now = new Date()): Promise<UpcomingCard[]> {
+  const tz = o.timezone || "Asia/Riyadh";
+  const local = DateTime.fromJSDate(now).setZone(tz);
+  const rows = await getDb().select().from(bakeOrders).where(and(eq(bakeOrders.ownerId, o.id), isNull(bakeOrders.deletedAt), isNull(bakeOrders.deliveredAt), eq(bakeOrders.pickup, false),
+    or(gte(bakeOrders.dueAt, local.plus({ days: 1 }).startOf("day").toJSDate()), and(isNull(bakeOrders.dueAt), sql`${bakeOrders.onDate} > ${local.toISODate()!}`))));
+  return rows.map((r) => ({ r, d: r.dueAt ? DateTime.fromJSDate(r.dueAt).setZone(tz) : DateTime.fromISO(String(r.onDate), { zone: tz }).endOf("day") }))
+    .sort((a, b) => a.d.toMillis() - b.d.toMillis())
+    .map(({ r, d }) => ({
+      id: r.id, day: d.hasSame(local.plus({ days: 1 }), "day") ? "Tomorrow" : d.toFormat("ccc d LLL"),
+      house: decDelivery(r.houseEnc), location: decDelivery(r.locationEnc), window: r.dueAt ? windowLabel(r.dueAt, tz) : null,
+      payment: r.payment, amountMinor: r.amountMinor, currency: r.currency,
+    }));
+}
+
 /** Today's deliveries still to do, in the order to drive them, plus counts. `from` = where the driver is now, if his phone shared it. */
 export async function deliveriesState(o: U & { timezone: string }, from: LatLng | null, now = new Date()) {
   const db = getDb();
@@ -90,7 +108,7 @@ export async function deliveriesState(o: U & { timezone: string }, from: LatLng 
   const [{ n: deliveredToday }] = await db.select({ n: count() }).from(bakeOrders)
     .where(and(eq(bakeOrders.ownerId, o.id), isNull(bakeOrders.deletedAt), gte(bakeOrders.deliveredAt, DateTime.fromJSDate(now).setZone(tz).startOf("day").toJSDate())));
   const [{ n: ordersEver }] = await db.select({ n: count() }).from(bakeOrders).where(and(eq(bakeOrders.ownerId, o.id), isNull(bakeOrders.deletedAt)));
-  return { list, deliveredToday, ordersEver, hasStart: !!start };
+  return { list, upcoming: await upcomingDeliveries(o, now), deliveredToday, ordersEver, hasStart: !!start };
 }
 
 /** The driver's buttons: done (delivered), cash collected, or undo either. Payment changes are mirrored onto the website order. */

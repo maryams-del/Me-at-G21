@@ -152,3 +152,27 @@ describe("bake^m customer messages", () => {
     expect(templatesOf(u.settings).accept_unpaid).toMatch(/^You can pay by STC Pay/);
   });
 });
+
+describe("deliveries for later days", () => {
+  beforeEach(resetDb);
+  it("shows an approved order for tomorrow under Coming up, then in the list on the day", async () => {
+    const o = await makeOwner();
+    const { users } = await import("@/db/schema");
+    const [u] = await getDb().select().from(users).where(eq(users.id, o.id));
+    const owner = { id: o.id, email: u.email, settings: u.settings as Record<string, unknown>, timezone: "Asia/Riyadh" };
+    const ok = async (n: string, i: unknown) => { const r = await runOp(o.id, "Asia/Riyadh", n, i); if (!r.ok) throw new Error(r.error); return r; };
+    const cart = [{ id: "platter", name: "Pilot", qty: 1, unit: 35, sel: {} }];
+    const a = await createWebOrder({ name: "Sara", house: "12B", geo: [24.8, 46.7], due: "Tomorrow, between 5 and 5:30 pm", cart }, "1.2.3.4");
+    expect((await deliveriesState(owner, null)).upcoming).toHaveLength(0); // not approved yet
+    await ok("bakem.web.approve", { id: a.id });
+    const p = await createWebOrder({ name: "Omar", due: "Tomorrow, between 5 and 5:30 pm", pickup: true, cart }, "1.2.3.4");
+    await ok("bakem.web.approve", { id: p.id });
+    const st = await deliveriesState(owner, null);
+    expect(st.list).toHaveLength(0);
+    expect(st.upcoming).toHaveLength(1); // the pickup never goes to the driver
+    expect(st.upcoming[0]).toMatchObject({ day: "Tomorrow", house: "12B", payment: "unpaid", amountMinor: 3500 });
+    const next = await deliveriesState(owner, null, new Date(Date.now() + 86400_000));
+    expect(next.list).toHaveLength(1);
+    expect(next.upcoming).toHaveLength(0);
+  });
+});
