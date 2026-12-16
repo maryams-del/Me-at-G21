@@ -88,7 +88,7 @@ export type RecipeLine = {
   note?: string;
 };
 export type Tangzhong = { flourG: number; milkMl: number; restFlourG: number; restMilkMl: number };
-export type Recipe = { /** Show a one-loaf table: every amount divided by this. */ oneLoaf?: number; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken" | "walnut"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
+export type Recipe = { /** Show a one-loaf table: every amount divided by this. */ oneLoaf?: number; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken" | "walnut" | "focaccia"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[] };
 
 export const NUTELLA_PER_PIECE_G = 15;
 /** Extra chicken option: about 80 g more mince per loaf (half as much again), plus a little more sauce and spice. */
@@ -231,6 +231,34 @@ export const RECIPES: Recipe[] = [
       "Bake at 170–175 °C (about 160 °C with a fan): loaf 40–50 minutes, bundt 45–55 minutes. Check with a skewer from 40 minutes; cover loosely with foil if the top browns too fast.",
       "Cool 10 minutes in the tin, then on a rack before boxing. Keeps 3–4 days airtight at room temperature, or a week in the fridge.",
       "Real butter tastes best here. Baker's Choice blended fat works but the cake tastes flatter.",
+    ],
+  },
+  {
+    // Not on the menu or price list yet, so it isn't costed (olive oil has no pack price here).
+    key: "focaccia", name: "Focaccia", makes: "1 slab (9×13-inch / 23×33 cm pan)", pieces: 1, utilities: 0.6,
+    sections: [
+      { title: "Dough", lines: [
+        { label: "Warm water", original: "1¾ cups", used: 0, grams: "≈ 415 g (415 ml)", gramsN: 415 },
+        { ing: "sugar", original: "2 tsp", used: 8, grams: "8 g", gramsN: 8 },
+        { ing: "yeast", original: "2¼ tsp", used: 7, grams: "7 g", gramsN: 7 },
+        { ing: "flour", original: "4 cups", used: 500, grams: "500 g", gramsN: 500 },
+        { ing: "salt", original: "2 tsp", used: 12, grams: "≈ 12 g", gramsN: 12 },
+      ] },
+      { title: "Olive oil and topping", lines: [
+        { label: "Extra-virgin olive oil, rising bowl", original: "2 tbsp", used: 0, grams: "≈ 27 g (30 ml)", gramsN: 27 },
+        { label: "Extra-virgin olive oil, pan", original: "2 tbsp", used: 0, grams: "≈ 27 g (30 ml)", gramsN: 27 },
+        { label: "Extra-virgin olive oil, over the dough", original: "2 tbsp", used: 0, grams: "≈ 27 g (30 ml)", gramsN: 27 },
+        { label: "Flaky salt and chopped fresh rosemary", original: "optional, to taste", used: 0, grams: "to taste" },
+      ] },
+    ],
+    notes: [
+      "Adapted from Love and Lemons (loveandlemons.com/focaccia), with normal sugar and instant yeast in the recipe's own amounts.",
+      "Mix: stir the yeast and sugar into the flour, add the lukewarm water (35–40 °C) and then the salt. Once it comes together, knead on medium for 5 minutes. The dough should be very sticky, so don't add flour; oil your hands.",
+      "First rise: oiled bowl, covered, until doubled. The recipe says 1–1½ hours; with instant yeast, check from 45 minutes.",
+      "Shape: oil the pan, turn the dough in the oil and press it to the edges. If it springs back, rest it a few minutes and press again.",
+      "Second rise: covered, until doubled. The recipe says about 45 minutes; check from 30. Heat the oven to 220 °C (425 °F) in the meantime.",
+      "Drizzle with the last of the oil, press oiled fingers right down to the pan to dimple it, and add the toppings.",
+      "Bake 20–30 minutes until golden brown. Cool a little before slicing.",
     ],
   },
 ];
