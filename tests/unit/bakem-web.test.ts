@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { siteItemToMenu, parseStcSms, suggestOrder, nameScore, driverMessage, matchCandidates, acceptMessage, declineMessage } from "@/lib/bakem-web";
+import { siteItemToMenu, siteLineLabel, parseStcSms, suggestOrder, nameScore, driverMessage, matchCandidates, acceptMessage, declineMessage } from "@/lib/bakem-web";
 import { PRICE_LIST } from "@/lib/bakem-costs";
 
 describe("bake^m website orders", () => {
@@ -13,6 +13,8 @@ describe("bake^m website orders", () => {
     expect(known.has(k(siteItemToMenu({ id: "chicken", name: "", sel: { chicken: "extra", spice: "spicy" } })))).toBe(true);
     expect(siteItemToMenu({ id: "cinnamon", name: "Cinnamon rolls", sel: { shape: "crois2" } })).toEqual({ product: "Cinnamon rolls", variant: "Croissant-shaped" });
     expect(siteItemToMenu({ id: "zzz", name: "Something new", opts: "Big" })).toEqual({ product: "Something new", variant: "Big" });
+    expect(siteItemToMenu({ id: "custom", name: "Party platter", opts: "6 honeycomb buns · Note: gold" })).toEqual({ product: "Party platter", variant: "Your own" });
+    expect(siteLineLabel({ id: "custom", name: "Party platter", opts: "6 honeycomb buns · 1 chicken bread · Note: gold theme" })).toBe("Party platter: 6 honeycomb buns · 1 chicken bread · Note: gold theme");
   });
 
   it("reads STC Pay texts in English and Arabic", () => {

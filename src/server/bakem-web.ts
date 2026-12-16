@@ -37,9 +37,9 @@ export const webOrderInput = z.object({
   due: z.string().trim().max(80).optional().nullable(),
   notes: z.string().trim().max(600).optional().nullable(),
   cart: z.array(z.object({
-    id: z.string().max(40), name: z.string().max(120), opts: z.string().max(200).optional().nullable(),
+    id: z.string().max(40), name: z.string().max(120), opts: z.string().max(800).optional().nullable(),
     qty: z.number().int().min(1).max(50), unit: z.number().min(0).max(5000).nullable().optional(),
-    sel: z.record(z.string().max(40), z.string().max(60)).optional(), gift: z.boolean().optional(),
+    sel: z.record(z.string().max(40), z.string().max(600)).optional(), gift: z.boolean().optional(),
   })).min(1).max(30),
   pickup: z.boolean().optional(),
   website: z.string().max(0).optional(), // honeypot: real customers never fill it

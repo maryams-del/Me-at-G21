@@ -34,6 +34,7 @@ export function siteItemToMenu(c: Pick<SiteCartItem, "id" | "name" | "opts" | "s
     case "cinnamon": return { product: "Cinnamon rolls", variant: sel.shape === "crois2" ? "Croissant-shaped" : "Classic rolls" };
     case "chickenbun": return { product: "Chicken cheese buns", variant: "1 bun" };
     case "lasagne": return { product: "Chicken lasagne", variant: sel.size === "whole" ? "Whole dish" : "Small tray" };
+    case "custom": return { product: "Party platter", variant: "Your own" };
     default: return { product: c.name.slice(0, 120), variant: c.opts ? c.opts.slice(0, 120) : null };
   }
 }
@@ -44,6 +45,8 @@ export function siteLineLabel(c: Pick<SiteCartItem, "id" | "name" | "opts" | "se
   const extra: string[] = [];
   if (c.id === "chicken" && c.sel?.spice === "spicy") extra.push("spicy");
   if (c.gift) extra.push("gift packed");
+  // A party platter the customer built: what's on it (and their note) is the line itself.
+  if (c.id === "custom") return `Party platter: ${c.opts || "your own"}`;
   return `${m.product}${m.variant ? ` · ${m.variant}` : ""}${extra.length ? ` (${extra.join(", ")})` : ""}`;
 }
 
