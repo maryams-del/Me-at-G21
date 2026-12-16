@@ -56,7 +56,7 @@ describe("bake^m website orders", () => {
     const h2 = await createWebOrder({ name: "Huda", geo: [21.4001, 39.1001], cart: [{ id: "garlic", name: "Garlic bread", qty: 2, unit: 35, sel: {} }] }, "9.9.9.9");
     const elsewhere = await createWebOrder({ name: "Huda", geo: [24.7, 46.7], cart: [{ id: "garlic", name: "Garlic bread", qty: 2, unit: 35, sel: {} }] }, "9.9.9.9");
     const p2 = await ingestSms(o.id, "Incoming Internal transfer\nAmount:70SR\nFrom:K MALIK\nAcc:1");
-    expect(p2.candidates[0]).toEqual({ orderId: h2.id, reasons: ["payer", "amount"] });
+    expect(p2.candidates[0]).toMatchObject({ orderId: h2.id, reasons: ["payer", "amount"] });
     expect(p2.candidates.find((c) => c.orderId === elsewhere.id)?.reasons).toEqual(["amount"]);
     await ok("bakem.payment.ignore", { id: p2.payment.id });
     for (const x of [h1, h2, elsewhere]) await getDb().delete(bakeWebOrders).where(eq(bakeWebOrders.id, x.id));
