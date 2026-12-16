@@ -234,9 +234,12 @@ export function OrderQueue({ groups }: { groups: { key: string; when: string | n
   );
 }
 
-export const DM_MESSAGE = `Hi! Thank you so much for wanting to order 🤎
-To make sure nothing gets missed, please place your order through our menu: maryamayub.com/bakem
-You can pick your items, choose delivery or pickup and a time, and it comes straight to me. I'll confirm it here on WhatsApp as soon as I see it!`;
+export const DM_MESSAGE = `Salam, thank you for wanting to place an order with us! 🤎
+We're trying to streamline our process, so we would appreciate it if you could place the order through our website:
+maryamayub.com/bakem
+You can pick exactly what you want, delivery or pickup, what time and it comes straight to me! I'll confirm it here on WhatsApp as soon as I get it.
+
+If you have a query that's not on the site, please feel free to ask here before you place the order!`;
 
 /** Ready-made reply for people who order by message: copy, or share straight into WhatsApp. */
 export function DmMessage() {
