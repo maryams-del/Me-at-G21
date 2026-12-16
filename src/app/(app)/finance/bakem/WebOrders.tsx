@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { api, toast } from "@/components/api";
 import { askConfirmFor } from "@/components/ConfirmDialog";
 import { formatMoney } from "@/lib/money";
-import { driverMessage, acceptMessage, declineMessage, type MatchReason } from "@/lib/bakem-web";
+import { acceptMessage, declineMessage, fill, MESSAGE_KEYS, MESSAGE_INFO, DEFAULT_MESSAGES, type MatchReason, type MessageTemplates, type MessageKey } from "@/lib/bakem-web";
 import type { WebOrderView, PaymentView } from "@/server/bakem-web";
 import type { QueueCard } from "@/server/bakem-delivery";
 
@@ -29,7 +29,7 @@ const ago = (iso: string) => {
 const REASON: Record<MatchReason, string> = { payer: "Matches previously paid account", name: "Name matches", amount: "Amount matches" };
 const openWhatsApp = (text: string) => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 
-export function WebOrders({ orders, payments }: { orders: WebOrderView[]; payments: PaymentView[] }) {
+export function WebOrders({ orders, payments, templates }: { orders: WebOrderView[]; payments: PaymentView[]; templates: MessageTemplates }) {
   const { busy, run } = useOp();
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [pick, setPick] = useState<Record<string, string>>({});
@@ -40,12 +40,12 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
   // WhatsApp opens straight from the tap (phones block it after a wait); the save runs alongside.
   const approve = (o: WebOrderView) => {
     const final = o.priceTbc && amounts[o.id] ? Math.round(Number(amounts[o.id]) * 100) : o.totalMinor;
-    openWhatsApp(acceptMessage({ ...o, totalMinor: final }));
+    openWhatsApp(acceptMessage({ ...o, totalMinor: final }, templates));
     run(o.id, "bakem.web.approve", { id: o.id, amount: amounts[o.id] || null });
   };
   const decline = (o: WebOrderView) => {
     setDeclining(null);
-    openWhatsApp(declineMessage(o));
+    openWhatsApp(declineMessage(o, templates));
     run(o.id, "bakem.web.reject", { id: o.id });
   };
 
@@ -121,7 +121,6 @@ export function WebOrders({ orders, payments }: { orders: WebOrderView[]; paymen
                 <button className={`btn btn-sm${paid ? " btn-primary" : ""}`} aria-pressed={paid} disabled={!!busy || paid} onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: "paid" })}>Paid</button>
                 <button className={`btn btn-sm${o.payment === "cod" ? " btn-primary" : ""}`} aria-pressed={o.payment === "cod"} disabled={!!busy || o.payment === "cod"}
                   onClick={() => run(o.id, "bakem.web.payment", { id: o.id, payment: "cod" }, paid ? "Change this order to not paid?" : undefined)}>Not paid</button>
-                {!o.pickup && <button className="btn btn-sm" onClick={() => openWhatsApp(driverMessage(o))}>Send to driver</button>}
                 <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => run(o.id, "bakem.web.hide", { id: o.id })}>Done</button>
               </div>
             )}
@@ -234,25 +233,58 @@ export function OrderQueue({ groups }: { groups: { key: string; when: string | n
   );
 }
 
-export const DM_MESSAGE = `Salam, thank you for wanting to place an order with us! 🤎
-We're trying to streamline our process, so we would appreciate it if you could place the order through our website:
-maryamayub.com/bakem
-You can pick exactly what you want, delivery or pickup, what time and it comes straight to me! I'll confirm it here on WhatsApp as soon as I get it.
-
-If you have a query that's not on the site, please feel free to ask here before you place the order!`;
-
 /** Ready-made reply for people who order by message: copy, or share straight into WhatsApp. */
-export function DmMessage() {
-  const copy = () => navigator.clipboard?.writeText(DM_MESSAGE).then(() => toast("Copied — paste it in the chat"), () => toast("Couldn't copy", "error"));
+export function DmMessage({ text }: { text: string }) {
+  const msg = fill(text, {});
+  const copy = () => navigator.clipboard?.writeText(msg).then(() => toast("Copied — paste it in the chat"), () => toast("Couldn't copy", "error"));
   return (
     <div className="panel p-4">
       <p className="font-semibold">Reply for orders sent by message</p>
       <p className="t-small text-ink-2 mt-1">When someone orders in your DMs, send them this so they use the website.</p>
-      <p className="t-small mt-3 whitespace-pre-line bk-dm">{DM_MESSAGE}</p>
+      <p className="t-small mt-3 whitespace-pre-line bk-dm">{msg}</p>
       <div className="flex flex-wrap gap-2 mt-3">
         <button className="btn btn-sm btn-primary" onClick={copy}>Copy message</button>
-        <a className="btn btn-sm" href={`https://wa.me/?text=${encodeURIComponent(DM_MESSAGE)}`} target="_blank" rel="noopener">Send in WhatsApp</a>
+        <a className="btn btn-sm" href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener">Send in WhatsApp</a>
       </div>
     </div>
+  );
+}
+
+/** Every ready-made customer message, editable. Saving changes what Approve / Decline / Copy use from then on. */
+export function MessagesEditor({ templates }: { templates: MessageTemplates }) {
+  const { busy, run } = useOp();
+  const [draft, setDraft] = useState<MessageTemplates>(templates);
+  const preview = (k: MessageKey) => {
+    const sample = { customer: "Sara Khan", lines: [{ label: "Honeycomb bread · Nutella · Round (20 pcs)", qty: 1 }, { label: "Garlic bread · With cheese", qty: 1 }], totalMinor: 11100, currency: "SAR", due: "Today, between 8 and 8:30 pm" };
+    if (k === "accept") return acceptMessage({ ...sample, payment: "unpaid" }, draft);
+    if (k === "decline") return declineMessage({ ...sample, payment: "paid" }, draft);
+    return null;
+  };
+  return (
+    <details className="panel p-4">
+      <summary className="font-semibold cursor-pointer">Customer messages</summary>
+      <p className="t-small text-ink-2 mt-2">Change the wording any time. Words in {"{curly brackets}"} are filled in for each order, so keep them.</p>
+      <div className="grid gap-5 mt-4">
+        {MESSAGE_KEYS.map((k) => {
+          const changed = draft[k] !== templates[k];
+          const custom = templates[k] !== DEFAULT_MESSAGES[k];
+          const p = preview(k);
+          const sub = MESSAGE_INFO[k].label.startsWith("↳");
+          return (
+            <div key={k} className={`grid gap-2${sub ? " bk-msg-sub" : ""}`}>
+              <label className="label" htmlFor={`msg-${k}`}>{MESSAGE_INFO[k].label}</label>
+              {MESSAGE_INFO[k].help && <span className="t-meta -mt-1">{MESSAGE_INFO[k].help}</span>}
+              <textarea id={`msg-${k}`} className="textarea" rows={sub ? 2 : Math.min(16, draft[k].split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 32)), 1))} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+              <div className="flex flex-wrap gap-2">
+                {changed && <button className="btn btn-sm btn-primary" disabled={!!busy} onClick={() => run(k, "bakem.message.set", { key: k, text: draft[k] })}>Save</button>}
+                {changed && <button className="btn btn-sm btn-ghost" onClick={() => setDraft({ ...draft, [k]: templates[k] })}>Undo</button>}
+                {!changed && custom && <button className="btn btn-sm btn-ghost" disabled={!!busy} onClick={() => { setDraft({ ...draft, [k]: DEFAULT_MESSAGES[k] }); run(k, "bakem.message.set", { key: k, text: null }); }}>Back to default</button>}
+              </div>
+              {p && <details><summary className="t-meta cursor-pointer">Preview</summary><p className="t-small mt-2 whitespace-pre-line bk-dm">{p}</p></details>}
+            </div>
+          );
+        })}
+      </div>
+    </details>
   );
 }

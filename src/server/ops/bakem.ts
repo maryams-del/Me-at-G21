@@ -8,6 +8,7 @@ import { dmy, localToInstant } from "@/lib/time";
 import { encDelivery, normalizeLocation } from "../bakem-delivery";
 import { coordsFromText } from "@/lib/bakem-route";
 import { sitePrices } from "@/lib/bakem-site-prices";
+import { MESSAGE_KEYS, DEFAULT_MESSAGES } from "@/lib/bakem-web";
 import { env } from "@/lib/env";
 import { STARTER_MENU, itemLabel } from "@/lib/bakem";
 import { PRICE_LIST, COST_KEYS } from "@/lib/bakem-costs";
@@ -436,5 +437,20 @@ export const bakeMenuRefresh = defineOp({
     }
     await audit(ctx, "bakem", "edited", "bake_menu", null, `Refreshed prices from the website: ${changed} changed, ${added} added`);
     return { id: null, message: changed || added ? `Prices refreshed — ${changed} changed${added ? `, ${added} new item${added === 1 ? "" : "s"} added` : ""}` : "Already matches the website" };
+  },
+});
+
+/** Change one of the ready-made customer messages (empty = back to the default wording). */
+export const bakeMessageSet = defineOp({
+  name: "bakem.message.set", module: "bakem", label: "Change a customer message", aiAllowed: false,
+  schema: z.object({ key: z.enum(MESSAGE_KEYS), text: z.string().max(3000).nullable() }),
+  summarize: () => "Change a customer message",
+  async run(ctx, i) {
+    const [u] = await ctx.tx.select({ settings: users.settings }).from(users).where(eq(users.id, ctx.ownerId));
+    const saved = { ...((u.settings.bakemMessages ?? {}) as Record<string, string>) };
+    if (i.text && i.text.trim() && i.text.trim() !== DEFAULT_MESSAGES[i.key].trim()) saved[i.key] = i.text.replace(/\r\n/g, "\n").trim();
+    else delete saved[i.key];
+    await ctx.tx.update(users).set({ settings: { ...u.settings, bakemMessages: saved }, updatedAt: ctx.now }).where(eq(users.id, ctx.ownerId));
+    return { id: null, message: saved[i.key] ? "Message saved" : "Back to the default wording" };
   },
 });

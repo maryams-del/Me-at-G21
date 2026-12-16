@@ -136,3 +136,19 @@ describe("bake^m Orders tab", () => {
     expect((await getDb().select().from(bakeWebOrders).where(eq(bakeWebOrders.id, a.id)))[0].payment).toBe("paid");
   });
 });
+
+import { templatesOf, acceptMessage as acceptMsg } from "@/lib/bakem-web";
+describe("bake^m customer messages", () => {
+  beforeEach(resetDb);
+  it("saved wording replaces the default and can go back", async () => {
+    const o = await makeOwner();
+    const r = await runOp(o.id, "Asia/Riyadh", "bakem.message.set", { key: "accept_unpaid", text: "Please send {nothing} by STC Pay 😊" });
+    expect(r.ok).toBe(true);
+    let [u] = await getDb().select().from(users).where(eq(users.id, o.id));
+    const t = templatesOf(u.settings);
+    expect(acceptMsg({ customer: "Sara", lines: [], totalMinor: 100, currency: "SAR", payment: "unpaid" }, t)).toContain("Please send {nothing} by STC Pay 😊");
+    await runOp(o.id, "Asia/Riyadh", "bakem.message.set", { key: "accept_unpaid", text: null });
+    [u] = await getDb().select().from(users).where(eq(users.id, o.id));
+    expect(templatesOf(u.settings).accept_unpaid).toMatch(/^You can pay by STC Pay/);
+  });
+});

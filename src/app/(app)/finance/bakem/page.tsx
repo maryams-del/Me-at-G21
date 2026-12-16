@@ -10,7 +10,8 @@ import { fmtDate } from "@/lib/format";
 import { itemLabel } from "@/lib/bakem";
 import { OrderForm, PurchaseForm, PriceList, BakemTabs, CurrencyPicker } from "./BakemForms";
 import { RecipeCards } from "./BakemCosts";
-import { WebOrders, SmsSetup, DeliverySetup, OrderQueue, DmMessage } from "./WebOrders";
+import { WebOrders, SmsSetup, DeliverySetup, OrderQueue, DmMessage, MessagesEditor } from "./WebOrders";
+import { templatesOf } from "@/lib/bakem-web";
 import { invitedAccounts, driverEmailOf, kitchenOf, decDelivery, orderQueue } from "@/server/bakem-delivery";
 import { instantToLocal } from "@/lib/time";
 import { webOrdersState, smsKey } from "@/server/bakem-web";
@@ -39,6 +40,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
   const isSiteOwner = o.email.trim().toLowerCase() === env.ownerEmail;
   const web = isSiteOwner ? await webOrdersState(o.id) : { orders: [], payments: [] };
   const queue = await orderQueue(o);
+  const templates = templatesOf(o.settings);
   const history = s.orders.filter((x) => !queue.ids.has(x.id));
 
   return (
@@ -72,7 +74,7 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
       <BakemTabs start={sp.tab} tabs={[
         { key: "orders", label: "Orders", count: web.orders.length + web.payments.length || undefined, body: (
           <div className="grid gap-6 min-w-0" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
-            {(web.orders.length > 0 || web.payments.length > 0) && <div className="min-w-0"><h3 className="t-h3 mb-2">New</h3><WebOrders orders={web.orders} payments={web.payments} /></div>}
+            {(web.orders.length > 0 || web.payments.length > 0) && <div className="min-w-0"><h3 className="t-h3 mb-2">New</h3><WebOrders orders={web.orders} payments={web.payments} templates={templates} /></div>}
             <div className="min-w-0"><h3 className="t-h3 mb-2">Due</h3><OrderQueue groups={queue.groups} /></div>
           </div>
         ) },
@@ -148,10 +150,11 @@ export default async function BakemPage({ searchParams }: { searchParams: Promis
         ) },
         { key: "details", label: "Details", body: (
           <div className="grid gap-4">
-            <DmMessage />
+            <DmMessage text={templates.dm} />
             {isSiteOwner ? <>
               <DeliverySetup driver={driverEmailOf(o.settings)} accounts={await invitedAccounts(o.settings)} kitchenSet={!!kitchenOf(o.settings)} />
               <SmsSetup url={`${env.origin}/api/bakem/stc`} keyValue={smsKey(o)} />
+              <MessagesEditor templates={templates} />
             </> : null}
           </div>
         ) },

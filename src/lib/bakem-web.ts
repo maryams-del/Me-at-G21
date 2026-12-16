@@ -166,30 +166,80 @@ export function whenText(due: string): string {
   return time ? `${d} at ${time}` : d;
 }
 
-export function acceptMessage(o: { customer: string; lines: { label: string; qty: number }[]; totalMinor: number; currency: string; payment: string; due?: string | null; pickup?: boolean }): string {
-  return [
-    `Hi ${firstName(o.customer)}! 🍯`,
-    "Your bakeᵐ order is confirmed:",
-    "",
-    ...o.lines.map((l) => `• ${l.qty} × ${l.label}`),
-    `Total: ${formatMoney(o.totalMinor, o.currency)}`,
-    "",
-    o.payment === "paid" ? "We've received your payment – thank you!" : `You can pay by STC Pay to ${STC_NUMBER}`,
-    o.due ? (o.pickup ? `Your order will be ready for pickup ${whenText(o.due)}!` : `Your order will be delivered ${whenText(o.due)} promptly!`) : null,
-    "",
-    "Thank you for ordering with us 🤎",
-  ].filter((x) => x !== null).join("\n");
+/* Editable on the bake^m page (Details → Messages). {placeholders} are filled in per order. */
+export const MESSAGE_KEYS = ["dm", "accept", "accept_unpaid", "accept_paid", "accept_delivery", "accept_pickup", "decline", "decline_refund"] as const;
+export type MessageKey = (typeof MESSAGE_KEYS)[number];
+export type MessageTemplates = Record<MessageKey, string>;
+export const DEFAULT_MESSAGES: MessageTemplates = {
+  dm: `Salam, thank you for wanting to place an order with us! 🤎
+We're trying to streamline our process, so we would appreciate it if you could place the order through our website:
+maryamayub.com/bakem
+You can pick exactly what you want, delivery or pickup, what time and it comes straight to me! I'll confirm it here on WhatsApp as soon as I get it.
+
+If you have a query that's not on the site, please feel free to ask here before you place the order!`,
+  accept: `Hi {name}! 🍯
+Your bakeᵐ order is confirmed:
+
+{items}
+Total: {total}
+
+{payment}
+{time}
+
+Thank you for ordering with us 🤎`,
+  accept_unpaid: `You can pay by STC Pay to ${STC_NUMBER}`,
+  accept_paid: "We've received your payment – thank you!",
+  accept_delivery: "Your order will be delivered {when} promptly!",
+  accept_pickup: "Your order will be ready for pickup {when}!",
+  decline: `Hi {name}, thank you so much for your order 🤎
+
+Unfortunately we can't take it this time – we're really sorry.
+{refund}
+We'd love to bake for you another time!
+– bakeᵐ`,
+  decline_refund: "We'll refund your {total} right away.",
+};
+export const MESSAGE_INFO: Record<MessageKey, { label: string; help: string }> = {
+  dm: { label: "Reply for orders sent by message", help: "Copy this to anyone who orders in your DMs." },
+  accept: { label: "Order approved", help: "{name} first name · {items} the list · {total} · {payment} and {time} are the lines below" },
+  accept_unpaid: { label: "↳ {payment} if not paid yet", help: "" },
+  accept_paid: { label: "↳ {payment} if already paid", help: "" },
+  accept_delivery: { label: "↳ {time} for a delivery", help: "{when} e.g. today between 8 and 8:30 pm" },
+  accept_pickup: { label: "↳ {time} for a pickup", help: "{when} e.g. today between 8 and 8:30 pm" },
+  decline: { label: "Order declined", help: "{name} first name · {refund} the line below (only if they'd paid)" },
+  decline_refund: { label: "↳ {refund} if they'd already paid", help: "{total}" },
+};
+export function templatesOf(settings: Record<string, unknown> | null | undefined): MessageTemplates {
+  const saved = (settings?.bakemMessages ?? {}) as Partial<Record<MessageKey, unknown>>;
+  const out = { ...DEFAULT_MESSAGES };
+  for (const k of MESSAGE_KEYS) if (typeof saved[k] === "string" && (saved[k] as string).trim()) out[k] = saved[k] as string;
+  return out;
 }
 
-export function declineMessage(o: { customer: string; totalMinor: number; currency: string; payment: string }): string {
-  return [
-    `Hi ${firstName(o.customer)}, thank you so much for your order 🤎`,
-    "",
-    "Unfortunately we can't take it this time – we're really sorry.",
-    o.payment === "paid" ? `We'll refund your ${formatMoney(o.totalMinor, o.currency)} right away.` : null,
-    "We'd love to bake for you another time!",
-    "– bakeᵐ",
-  ].filter((x) => x !== null).join("\n");
+/** Fill {placeholders}. A line that was only placeholders and came out empty is dropped. */
+export function fill(template: string, vals: Record<string, string>): string {
+  const lines = template.split("\n").flatMap((line) => {
+    const onlyHoles = /^\s*(\{[a-z]+\}\s*)+$/.test(line);
+    const out = line.replace(/\{([a-z]+)\}/g, (m, k: string) => (k in vals ? vals[k] : m));
+    return onlyHoles && !out.trim() ? [] : [out];
+  });
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export function acceptMessage(o: { customer: string; lines: { label: string; qty: number }[]; totalMinor: number; currency: string; payment: string; due?: string | null; pickup?: boolean }, t: MessageTemplates = DEFAULT_MESSAGES): string {
+  const when = o.due ? whenText(o.due) : "";
+  return fill(t.accept, {
+    name: firstName(o.customer),
+    items: o.lines.map((l) => `• ${l.qty} × ${l.label}`).join("\n"),
+    total: formatMoney(o.totalMinor, o.currency),
+    payment: fill(o.payment === "paid" ? t.accept_paid : t.accept_unpaid, {}),
+    time: when ? fill(o.pickup ? t.accept_pickup : t.accept_delivery, { when }) : "",
+  });
+}
+
+export function declineMessage(o: { customer: string; totalMinor: number; currency: string; payment: string }, t: MessageTemplates = DEFAULT_MESSAGES): string {
+  const total = formatMoney(o.totalMinor, o.currency);
+  return fill(t.decline, { name: firstName(o.customer), total, refund: o.payment === "paid" ? fill(t.decline_refund, { total }) : "" });
 }
 
 /* ───────────── Message for the driver's WhatsApp group ───────────── */
