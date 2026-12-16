@@ -46,7 +46,7 @@ export function siteLineLabel(c: Pick<SiteCartItem, "id" | "name" | "opts" | "se
   if (c.id === "chicken" && c.sel?.spice === "spicy") extra.push("spicy");
   if (c.gift) extra.push("gift packed");
   // A party platter the customer built: what's on it (and their note) is the line itself.
-  if (c.id === "custom") return `Party platter: ${c.opts || "your own"}`;
+  if (c.id === "custom") return `Party platter${c.gift ? " (gift packed)" : ""}: ${c.opts || "your own"}`;
   return `${m.product}${m.variant ? ` · ${m.variant}` : ""}${extra.length ? ` (${extra.join(", ")})` : ""}`;
 }
 
