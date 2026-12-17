@@ -130,7 +130,7 @@ export function NotificationsClient({ vapidKey, prefs: initial, devices, schedul
       </Section>
 
       <Section title="Reminder scheduler">
-        <p className="t-small">{scheduler ? `Last run ${fmt(scheduler.at)}${scheduler.ok ? "" : " (failed)"}.` : "The scheduler hasn't run yet, so push and email reminders won't be sent. See the README to connect one."}</p>
+        <p className="t-small">{scheduler ? `Last run ${fmt(scheduler.at)}${scheduler.ok ? "" : " (failed)"}. It runs when a reminder is due, plus a few times a day for upkeep.` : "The scheduler hasn't run yet, so push and email reminders won't be sent. See the README to connect one."}</p>
       </Section>
     </div>
   );

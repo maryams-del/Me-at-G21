@@ -20,7 +20,7 @@ Legend: ✅ implemented and tested · 🟡 implemented, needs real-device or pro
 | 4.7 | Fast calendar view, fast targets/reminders | ⏳ B | Ledger list shows Hijri equivalents today |
 | 4.8 | Savings: multiple goals, ledger, progress, milestones, month-by-month, planned ≠ saved, monthly reminder | ✅ | Test 6 |
 | 4.9 | Lent/borrowed, partial repayments, audited corrections, collect vs repay reminders, overdue repeats | ✅ | Test 5 |
-| 4.10 | Subscriptions: cost, currency, monthly/yearly/weekly/custom cadence, next charge, payment label only (card numbers refused), auto/manual renewal, trial end, URL, notes, active/cancelled; renewal and trial reminders with editable lead times; monthly-equivalent totals; 60-day calendar of charges; no cancellation automation | ✅ | `ops/subscriptions.ts`, `finance/subscriptions`. Charges projected from an anchor in whole calendar months (no month-end drift); hourly housekeeping rolls reminders forward. `money.test.ts`, `rules.test.ts`, E2E |
+| 4.10 | Subscriptions: cost, currency, monthly/yearly/weekly/custom cadence, next charge, payment label only (card numbers refused), auto/manual renewal, trial end, URL, notes, active/cancelled; renewal and trial reminders with editable lead times; monthly-equivalent totals; 60-day calendar of charges; no cancellation automation | ✅ | `ops/subscriptions.ts`, `finance/subscriptions`. Charges projected from an anchor in whole calendar months (no month-end drift); 6-hourly housekeeping rolls reminders forward. `money.test.ts`, `rules.test.ts`, E2E |
 | 4.11 | Expiries & renewals: 90/30/7 reminders (editable), renewal history, passports/IDs/licences/cards/memberships/custom, digits redacted from notifications | ✅ | `ops/admin.ts`, `admin.test.ts`, E2E |
 | 4.12 | Documents: metadata, version history, private Vercel Blob storage with server-side AES-256-GCM, sniffed file types, 4 MB limit, owner-checked download, share sheet, protected ID numbers (encrypted, masked, reveal/copy after passkey step-up, audit) | ✅ | `storage.ts`, `documents.ts`, `admin.test.ts`, E2E |
 | 4.13 | Master's applications | ⏳ B | |
@@ -36,7 +36,7 @@ Legend: ✅ implemented and tested · 🟡 implemented, needs real-device or pro
 | 4.19 | Durable scheduling, dedupe, quiet hours, redacted previews, delivery status, iPhone install guidance, honest permission state | ✅ / 🟡 | Logic tested; real iPhone delivery 🟡 |
 | 4.19 | Optional email fallback | ✅ | Needs `RESEND_API_KEY` |
 | 4.20 | Needs Details, global timeline + search, JSON export | ✅ | Inbox / history / `/api/export` |
-| 4.20 | CSV export by module; backup and restore with integrity checks; deletion with defined retention | ✅ | `server/csv.ts` (dd/mm/yyyy, BOM, formula-injection guard, period opt-in); `server/backup.ts` (AES-GCM + gzip, sha256 + counts, owner-bound; nightly keep 14; manual download; restore = preview, passkey step-up, safety backup, single transaction); `ops/trash.ts` (30-day undo, hourly purge incl. files). `backup.test.ts`, E2E |
+| 4.20 | CSV export by module; backup and restore with integrity checks; deletion with defined retention | ✅ | `server/csv.ts` (dd/mm/yyyy, BOM, formula-injection guard, period opt-in); `server/backup.ts` (AES-GCM + gzip, sha256 + counts, owner-bound; nightly keep 14; manual download; restore = preview, passkey step-up, safety backup, single transaction); `ops/trash.ts` (30-day undo, 6-hourly purge incl. files). `backup.test.ts`, E2E |
 
 ## Section 5: auth and vault
 

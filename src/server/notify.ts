@@ -125,7 +125,7 @@ export async function dispatchDue(now = new Date()) {
   return stats;
 }
 
-/** Hourly-ish upkeep: materialise class occurrences, annual fast additions, overdue repeats, proposal expiry. */
+/** Upkeep, every 6 hours or alongside a due reminder (see next-wake.ts): materialise class occurrences, annual fast additions, overdue repeats, proposal expiry. */
 export async function housekeeping(now = new Date(), force = false) {
   const db = getDb();
   const [last] = await db.select().from(jobRuns).where(eq(jobRuns.job, "housekeeping")).orderBy(desc(jobRuns.startedAt)).limit(1);

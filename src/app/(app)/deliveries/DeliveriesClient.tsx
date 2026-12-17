@@ -23,7 +23,7 @@ export function DeliveriesClient() {
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 30_000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 30_000);
     const onShow = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onShow);
     // Where the phone is, so the order starts from here (only if he allows it).

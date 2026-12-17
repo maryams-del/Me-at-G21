@@ -16,7 +16,7 @@ Status: Phase A implemented (18 Nov 2026). Phases B and C are planned below.
 | AI | Anthropic Messages API, structured JSON output, server-side only; offline rule parser as fallback | Strict schema output; key never reaches the browser | OpenAI, AI Gateway |
 | Email | Resend (verification codes, security alerts, optional reminder fallback) | Simple API | Postmark, SES |
 | Push | Standard Web Push (VAPID) with the `web-push` library and a minimal service worker | Works with iOS 16.4+ Home Screen web apps, Android and desktop | Third-party push SaaS |
-| Scheduler | `/api/cron/dispatch`, an authenticated, idempotent endpoint hit every minute | Delivery is decoupled from any open browser tab | Queues (overkill for one user) |
+| Scheduler | `/api/cron/dispatch`, an authenticated, idempotent endpoint hit every minute; it only opens the database when a reminder or upkeep is due | Delivery is decoupled from any open browser tab | Queues (overkill for one user) |
 | Tests | Vitest (unit + DB integration), Playwright E2E with a CDP virtual WebAuthn authenticator | Exercises real passkey ceremonies in CI | — |
 
 ## 2. Capabilities checked during build (Nov 2026)

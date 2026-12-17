@@ -14,7 +14,7 @@ import { removeStored } from "../storage";
 
 /*
  * Recently deleted. Deleting anything keeps it for RETENTION_DAYS so it can be undone, then the
- * hourly housekeeping removes it for good (uploaded file contents included).
+ * housekeeping (every 6 hours) removes it for good (uploaded file contents included).
  * Exceptions: a document's full ID number is erased immediately on delete; routines and their
  * history are deleted immediately (with a confirmation).
  */

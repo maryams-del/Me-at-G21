@@ -3,12 +3,15 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { AuthError, assertSameOrigin } from "./auth/core";
 import { UserError } from "./audit";
+import { clearNextWake } from "./next-wake";
 
 /** Wrap a JSON route: same-origin check for mutations, consistent errors, no stack/secret leakage. */
 export async function json(handler: () => Promise<unknown>, opts: { mutation?: boolean } = { mutation: true }) {
   try {
     if (opts.mutation !== false) await assertSameOrigin();
     const data = await handler();
+    // the change may have added, moved or snoozed a reminder: let the timer look again
+    if (opts.mutation !== false) clearNextWake();
     return NextResponse.json(data ?? { ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     if (e instanceof AuthError) return NextResponse.json({ error: e.message }, { status: e.status });
