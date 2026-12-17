@@ -46,6 +46,10 @@ export const INGREDIENTS = {
   selfRaising: { name: "Self-raising flour", pack: "Riyadh Food Self Raising Flour, 1 kg (Carrefour)", price: 6, size: 1000, unit: "g" },
   walnuts: { name: "Walnuts", pack: "Walnuts, 500 g (Carrefour)", price: 25.95, size: 500, unit: "g" },
   vanilla: { name: "Vanilla", pack: "Foster Clark's vanilla essence, 28 ml", price: 5.5, size: 28, unit: "ml" },
+  brownSugar: { name: "Dark brown sugar", pack: "Dark brown sugar, 1 kg (estimate)", price: 9, size: 1000, unit: "g" },
+  cinnamon: { name: "Cinnamon powder", pack: "Ground cinnamon, 100 g (estimate)", price: 7, size: 100, unit: "g" },
+  creamCheese: { name: "Cream cheese", pack: "Cream cheese block, 200 g (estimate)", price: 11, size: 200, unit: "g" },
+  icingSugar: { name: "Powdered sugar", pack: "Icing sugar, 500 g (estimate)", price: 6, size: 500, unit: "g" },
 } satisfies Record<string, Ingredient>;
 export type IngredientKey = keyof typeof INGREDIENTS;
 
@@ -88,7 +92,7 @@ export type RecipeLine = {
   note?: string;
 };
 export type Tangzhong = { flourG: number; milkMl: number; restFlourG: number; restMilkMl: number };
-export type Recipe = { /** Show a one-loaf table: every amount divided by this. */ oneLoaf?: number; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken" | "walnut" | "focaccia"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[]; /** Optional dropdowns under the recipe (toppings, storing). Not part of the recipe's cost. */ extras?: RecipeExtra[] };
+export type Recipe = { /** Show a one-loaf table: every amount divided by this. */ oneLoaf?: number; /** Off the menu: kept for past orders, hidden from Costs and Recipes. */ retired?: boolean; tangzhong?: Tangzhong; key: "honeycomb" | "jamun" | "garlic" | "chicken" | "walnut" | "focaccia" | "cinnamon"; name: string; makes: string; pieces: number; utilities: number; sections: { title?: string; lines: RecipeLine[] }[]; notes?: string[]; /** Optional dropdowns under the recipe (toppings, storing). Not part of the recipe's cost. */ extras?: RecipeExtra[] };
 export type RecipeExtra = { title: string; intro?: string; lines?: RecipeLine[]; steps?: string[] };
 
 export const NUTELLA_PER_PIECE_G = 15;
@@ -329,6 +333,40 @@ export const RECIPES: Recipe[] = [
           "To keep it longer, freeze the oiled dough in a sealed bag for up to a month. Thaw overnight in the fridge, then follow the steps for tomorrow.",
         ],
       },
+    ],
+  },
+  {
+    key: "cinnamon", name: "Cinnamon rolls (with cream cheese frosting)", makes: "6 croissant-shaped + 3 classic rolls (about 1.2 kg of dough), or about 40 minis of 30 g dough", pieces: 9, utilities: 0.6,
+    sections: [
+      { title: "Dough", lines: [
+        { ing: "flour", original: "600 g all-purpose flour", used: 600, grams: "600 g", gramsN: 600 },
+        { ing: "yeast", original: "12 g instant dry yeast", used: 12, grams: "12 g", gramsN: 12 },
+        { ing: "sugar", original: "65 g white sugar", used: 65, grams: "65 g", gramsN: 65 },
+        { ing: "salt", original: "1 tsp", used: 6, grams: "≈ 6 g", gramsN: 6 },
+        { ing: "butter", original: "85 g softened butter (not melted)", used: 85, grams: "85 g", gramsN: 85 },
+        { ing: "eggs", original: "1 large egg", used: 1, grams: "≈ 50 g (1 egg)", gramsN: 50 },
+        { ing: "milk", original: "1½ cups", used: 360, grams: "≈ 370 g (360 ml)", gramsN: 370 },
+        { ing: "vanilla", original: "2 tsp vanilla extract", used: 10, grams: "≈ 10 g (2 tsp)", gramsN: 10 },
+      ] },
+      { title: "Filling", lines: [
+        { ing: "butter", original: "100 g softened butter", used: 100, grams: "100 g", gramsN: 100 },
+        { ing: "brownSugar", original: "150 g dark brown sugar", used: 150, grams: "150 g", gramsN: 150 },
+        { ing: "cinnamon", original: "30 g cinnamon powder", used: 30, grams: "30 g", gramsN: 30 },
+      ] },
+      { title: "Before baking", lines: [
+        { ing: "cream", original: "¾ cup heavy cream", used: 180, grams: "≈ 180 g (180 ml)", gramsN: 180 },
+      ] },
+      { title: "Cream cheese frosting", lines: [
+        { ing: "creamCheese", original: "110 g cream cheese", used: 110, grams: "110 g", gramsN: 110 },
+        { ing: "butter", original: "70 g butter", used: 70, grams: "70 g", gramsN: 70 },
+        { ing: "icingSugar", original: "180 g powdered sugar", used: 180, grams: "180 g", gramsN: 180 },
+        { ing: "vanilla", original: "1 tsp vanilla extract", used: 5, grams: "≈ 5 g (1 tsp)", gramsN: 5 },
+        { ing: "milk", original: "Milk, as needed", used: 15, grams: "≈ 15 g (1 tbsp)", gramsN: 15 },
+      ] },
+    ],
+    notes: [
+      "Filling too stiff and sticky to spread? It has a lot of sugar and cinnamon for the butter. For a spreadable filling use 130 g very soft butter, 130 g brown sugar (light, or half light and half dark), 15 g cinnamon and a pinch of salt: beat the butter alone until creamy, then beat in the rest until fluffy. Loosen with 1–2 tbsp of the heavy cream if needed, and spread on dough at room temperature.",
+      "Minis: about 30 g of dough each (about 40 from the batch). They bake in roughly 12–15 minutes instead of the full-size time.",
     ],
   },
 ];
